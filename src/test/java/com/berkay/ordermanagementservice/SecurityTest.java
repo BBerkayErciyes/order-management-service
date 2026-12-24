@@ -1,5 +1,6 @@
 package com.berkay.ordermanagementservice;
 
+import java.net.URI;
 import com.berkay.ordermanagementservice.util.DataSeeder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -131,6 +132,22 @@ class SecurityTest extends IntegrationTest
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
         mvc.perform(delete("/api/customers/me").with(as(USER)))
                 .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void loginWithAMalformedEmailIsABadRequest() throws Exception
+    {
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a\\u0000@example.com\",\"password\":\"x\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void requestsBlockedByTheFirewallAreProblemDetails() throws Exception
+    {
+        mvc.perform(get(URI.create("/api//products")).with(as(USER)))
+                .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 }

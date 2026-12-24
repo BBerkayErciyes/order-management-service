@@ -1,5 +1,6 @@
 package com.berkay.ordermanagementservice.config;
 
+import com.berkay.ordermanagementservice.exception.InvalidRequestException;
 import com.berkay.ordermanagementservice.service.JwtService;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
@@ -16,6 +17,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Configuration
@@ -40,6 +42,13 @@ public class SecurityConfig
                 )
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, userDetailsService), UsernamePasswordAuthenticationFilter.class);
         return http.build();
+    }
+
+    /** Odd URLs such as "//" are blocked before the filter chain. */
+    @Bean
+    public RequestRejectedHandler requestRejectedHandler(@Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver)
+    {
+        return (request, response, ex) -> resolver.resolveException(request, response, null, new InvalidRequestException("The request URL is not allowed."));
     }
 
     @Bean

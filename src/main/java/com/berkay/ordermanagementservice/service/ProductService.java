@@ -3,6 +3,7 @@ package com.berkay.ordermanagementservice.service;
 import com.berkay.ordermanagementservice.dto.PageResponse;
 import com.berkay.ordermanagementservice.dto.ProductRequest;
 import com.berkay.ordermanagementservice.dto.ProductResponse;
+import com.berkay.ordermanagementservice.dto.ProductUpdateRequest;
 import com.berkay.ordermanagementservice.entity.Product;
 import com.berkay.ordermanagementservice.exception.NotFoundException;
 import com.berkay.ordermanagementservice.repository.ProductRepository;
@@ -47,15 +48,22 @@ public class ProductService
     public ProductResponse createProduct(ProductRequest request)
     {
         Product product = new Product();
-        apply(request, product);
+        product.setName(request.name());
+        product.setPrice(request.price());
+        product.setStockQuantity(request.stockQuantity());
         return ProductResponse.from(productRepository.save(product));
     }
 
     @Transactional
-    public ProductResponse updateProduct(Long id, ProductRequest request)
+    public ProductResponse updateProduct(Long id, ProductUpdateRequest request)
     {
         Product product = lockActive(id);
-        apply(request, product);
+        product.setName(request.name());
+        product.setPrice(request.price());
+        if (request.stockQuantity() != null)
+        {
+            product.setStockQuantity(request.stockQuantity());
+        }
         return ProductResponse.from(product);
     }
 
@@ -72,13 +80,6 @@ public class ProductService
                 .filter(Product::isActive)
                 .findFirst()
                 .orElseThrow(() -> notFound(id));
-    }
-
-    private static void apply(ProductRequest request, Product product)
-    {
-        product.setName(request.name());
-        product.setPrice(request.price());
-        product.setStockQuantity(request.stockQuantity());
     }
 
     private static NotFoundException notFound(Long id)

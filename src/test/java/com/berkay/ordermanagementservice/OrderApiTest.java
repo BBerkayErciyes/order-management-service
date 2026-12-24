@@ -169,4 +169,11 @@ class OrderApiTest extends IntegrationTest
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.content[0].id").value(2));
     }
+
+    @Test
+    void fractionalQuantityIsRejectedInsteadOfRoundedDown() throws Exception
+    {
+        order(USER, "{\"productId\":" + mouse + ",\"quantity\":1.9}").andExpect(status().isBadRequest());
+        assertThat(stockOf(mouse)).isEqualTo(5);
+    }
 }

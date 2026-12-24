@@ -86,4 +86,26 @@ class ProductApiTest extends IntegrationTest
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
+
+    @Test
+    void textThatPostgresCannotStoreIsABadRequest() throws Exception
+    {
+        mvc.perform(get("/api/products/search").param("name", "a\0b").with(as(USER)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+        mvc.perform(post("/api/products").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"a\\u0000b\",\"price\":1,\"stockQuantity\":1}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateWithoutStockLeavesTheStockAlone() throws Exception
+    {
+        long id = createProduct("Mouse", "30", 5);
+        mvc.perform(put("/api/products/" + id).with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Mouse","price":25}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").value(25))
+                .andExpect(jsonPath("$.stockQuantity").value(5));
+    }
 }

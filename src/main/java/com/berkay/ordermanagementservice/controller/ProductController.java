@@ -3,6 +3,7 @@ package com.berkay.ordermanagementservice.controller;
 import com.berkay.ordermanagementservice.dto.PageResponse;
 import com.berkay.ordermanagementservice.dto.ProductRequest;
 import com.berkay.ordermanagementservice.dto.ProductResponse;
+import com.berkay.ordermanagementservice.dto.ProductUpdateRequest;
 import com.berkay.ordermanagementservice.service.ProductService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -55,7 +56,7 @@ public class ProductController
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ProductResponse updateProduct(@PathVariable Long id, @Valid @RequestBody ProductRequest request)
+    public ProductResponse updateProduct(@PathVariable Long id, @Valid @RequestBody ProductUpdateRequest request)
     {
         return productService.updateProduct(id, request);
     }

@@ -2,6 +2,7 @@ package com.berkay.ordermanagementservice.exception;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.hibernate.exception.DataException;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
@@ -11,6 +12,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -39,6 +41,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ProblemDetail> handleAuthentication(AuthenticationException ex)
     {
+        // Login itself broke, for example because the database is down. That is not the caller's fault.
+        if (ex instanceof InternalAuthenticationServiceException)
+        {
+            return ResponseEntity.internalServerError().body(handleUnexpected(ex));
+        }
+
         String detail = ex instanceof BadCredentialsException
                 ? "Email or password is incorrect."
                 : "A valid bearer token is required.";
@@ -56,6 +64,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler
     @ExceptionHandler({DataIntegrityViolationException.class, ConcurrencyFailureException.class})
     public ProblemDetail handleDataConflict(Exception ex)
     {
+        // The value itself can't be stored, such as text with a NUL character.
+        if (ex.getCause() instanceof DataException)
+        {
+            return problem(HttpStatus.BAD_REQUEST, "Invalid request", "The request contains a value that can't be stored.");
+        }
         log.warn("Data conflict", ex);
         return problem(HttpStatus.CONFLICT, "Conflict", "The request conflicts with existing data or another request.");
     }

@@ -5,7 +5,7 @@ A REST API for a small shop: customers register and log in, browse products, and
 ## Stack
 
 - Java 17
-- Spring Boot 4.0.0 (Web MVC, Data JPA, Security, Validation)
+- Spring Boot 4.0 (Web MVC, Data JPA, Security, Validation)
 - PostgreSQL 17, Flyway
 - jjwt, springdoc-openapi, Lombok
 - JUnit, Mockito, Testcontainers
@@ -62,7 +62,7 @@ The integration tests start PostgreSQL in Testcontainers. They include concurren
 | GET | `/api/products/{id}` | Logged in | Get one product |
 | GET | `/api/products/search?name=` | Logged in | Search by name, case-insensitive |
 | POST | `/api/products` | Admin | Create a product. Body: `name`, `price`, `stockQuantity` |
-| PUT | `/api/products/{id}` | Admin | Update a product. Same body as create |
+| PUT | `/api/products/{id}` | Admin | Update a product. Leave out `stockQuantity` to keep the stock |
 | DELETE | `/api/products/{id}` | Admin | Take a product off sale. Old orders keep it |
 | GET | `/api/customers/me` | Logged in | Get your profile |
 | PUT | `/api/customers/me` | Logged in | Update `firstName`, `lastName` or `phone` |
