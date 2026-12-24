@@ -1,6 +1,6 @@
-# Design of the next phases
+# Design of the payment, catalog and operations phases
 
-Written before the code. It extends [architecture.md](architecture.md), which describes the running system and is updated with each phase. Decisions are recorded in [adr/](adr).
+Written before the code. All phases are done. It extends [architecture.md](architecture.md), which describes the running system and is updated with each phase. Decisions are recorded in [adr/](adr).
 
 It stays one application with one PostgreSQL database. Redis is added as a helper: losing it makes the app slower, not wrong.
 
@@ -60,7 +60,7 @@ The provider is a mock and no money moves. Each order gets a payment reference a
 
 1. Check the HMAC signature over the timestamp and the raw body. Reject timestamps older than five minutes.
 2. Lock the order.
-3. If the event id is already stored, answer 200 and stop.
+3. If the event id is already stored, answer 204 and stop.
 4. Store the event and mark the order `PAID`, in one transaction.
 
 A job looks for unpaid orders past their due time and expires each in its own transaction. It takes the same row lock as the webhook, so an order is either paid or expired, never both. A payment that arrives too late is marked as due for refund.

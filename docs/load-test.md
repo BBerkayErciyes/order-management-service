@@ -7,7 +7,6 @@ Measured on 25 December 2026. These are results from one laptop, not a capacity 
 - AMD Ryzen 7 6800H, 16 GB RAM, Windows 11. Docker Desktop with 16 CPU threads and 7.4 GB of memory.
 - App, PostgreSQL, Redis and k6 all ran on this machine and competed for the same CPU.
 - Default settings of the compose file: one app instance, 10 database connections, no limits. Prometheus and Grafana were stopped.
-- The runtime image was still based on Ubuntu with Temurin 17. It has since changed to Alpine with OpenJDK 17, and the test was not repeated.
 - 20,000 products. 50 virtual users sent requests without a pause, 15 seconds per scenario after a 10 second warm-up.
 - The whole script ran three times in a row. The runs are listed one by one because they differ.
 
@@ -22,34 +21,34 @@ Measured on 25 December 2026. These are results from one laptop, not a capacity 
 
 | Scenario | Run | Requests/s | Median | p95 | p99 | Max |
 | --- | --- | --- | --- | --- | --- | --- |
-| product | 1 | 4290 | 9.6 ms | 27.4 ms | 39.3 ms | 81.4 ms |
-| product | 2 | 4253 | 9.9 ms | 26.9 ms | 37.7 ms | 79.0 ms |
-| product | 3 | 4751 | 9.0 ms | 24.2 ms | 34.0 ms | 73.1 ms |
-| list | 1 | 2647 | 17.1 ms | 36.1 ms | 48.4 ms | 107.6 ms |
-| list | 2 | 2543 | 17.9 ms | 37.3 ms | 49.3 ms | 99.4 ms |
-| list | 3 | 2655 | 17.2 ms | 35.4 ms | 46.7 ms | 112.0 ms |
-| orders | 1 | 490 | 96.5 ms | 176.4 ms | 221.3 ms | 346.7 ms |
-| orders | 2 | 769 | 61.7 ms | 110.7 ms | 145.2 ms | 271.8 ms |
-| orders | 3 | 760 | 38.8 ms | 196.1 ms | 311.9 ms | 2078.1 ms |
-| hot | 1 | 75 | 668.9 ms | 933.1 ms | 1184.4 ms | 1577.3 ms |
-| hot | 2 | 153 | 312.7 ms | 496.0 ms | 1004.2 ms | 1175.4 ms |
-| hot | 3 | 368 | 132.8 ms | 196.8 ms | 243.0 ms | 409.9 ms |
+| product | 1 | 2181 | 17.3 ms | 46.6 ms | 95.2 ms | 1062.7 ms |
+| product | 2 | 3971 | 10.7 ms | 28.8 ms | 40.4 ms | 96.7 ms |
+| product | 3 | 3123 | 9.7 ms | 26.1 ms | 37.9 ms | 3385.1 ms |
+| list | 1 | 1064 | 40.3 ms | 99.8 ms | 181.4 ms | 428.0 ms |
+| list | 2 | 2131 | 21.3 ms | 44.7 ms | 59.4 ms | 153.2 ms |
+| list | 3 | 2611 | 17.3 ms | 36.1 ms | 48.8 ms | 173.6 ms |
+| orders | 1 | 459 | 95.9 ms | 218.8 ms | 302.7 ms | 501.6 ms |
+| orders | 2 | 994 | 48.1 ms | 85.5 ms | 105.7 ms | 158.2 ms |
+| orders | 3 | 567 | 79.7 ms | 158.4 ms | 240.4 ms | 431.8 ms |
+| hot | 1 | 226 | 216.4 ms | 321.0 ms | 392.9 ms | 577.0 ms |
+| hot | 2 | 236 | 203.5 ms | 346.3 ms | 857.4 ms | 1402.8 ms |
+| hot | 3 | 175 | 281.3 ms | 448.0 ms | 541.3 ms | 659.5 ms |
 
-No request failed in any run. Afterwards `load/check.sql` compared the stock of every product with the 52,108 orders in the database, and all of them added up.
+No request failed in any run. Afterwards `load/check.sql` compared the stock of every product with the 48,505 orders in the database, and all of them added up.
 
 The product scenario again without the cache (`SPRING_CACHE_TYPE=none`), after a restart of the app:
 
 | Run | Requests/s | Median | p95 | p99 | Max |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 2601 | 13.8 ms | 55.9 ms | 89.3 ms | 303.8 ms |
-| 2 | 3965 | 10.1 ms | 30.4 ms | 43.1 ms | 121.3 ms |
-| 3 | 3964 | 10.1 ms | 29.9 ms | 42.5 ms | 89.3 ms |
+| 1 | 1684 | 23.5 ms | 70.1 ms | 98.5 ms | 190.9 ms |
+| 2 | 2788 | 14.1 ms | 42.9 ms | 60.3 ms | 143.2 ms |
+| 3 | 3649 | 11.0 ms | 33.2 ms | 47.0 ms | 94.0 ms |
 
 ## What it shows
 
-- **One popular product is the bottleneck.** Its orders wait for the same row lock, so they run one at a time. Spread over 100 products, the same machine handled two to seven times as many orders, with two products in each.
-- **The cache helps less than expected.** Leaving out the first run after the restart, it is 7 to 20 percent more requests per second. Each request still loads the customer from PostgreSQL to check the token, so the cache saves one of two simple queries.
-- **Orders vary a lot between runs.** The hot scenario got five times faster from the first run to the third. I did not find out why; disk writes in Docker Desktop and the JVM warming up are possible reasons. Don't read a precise number out of it.
+- **One popular product is the bottleneck.** Its orders wait for the same row lock, so they run one at a time. Spread over 100 products, the same machine handled two to four times as many orders, with two products in each.
+- **The cache made no clear difference here.** With it, product reads reached 2181 to 3971 requests per second, without it 1684 to 3649. The ranges overlap. Each request still loads the customer from PostgreSQL to check the token, so the cache saves only one of two simple queries, and PostgreSQL is on the same machine.
+- **Runs differ by up to a factor of two and more.** Everything shares one laptop, and the first run after a start is slower while the JVM warms up. An earlier build measured the same day had 4253 to 4751 product reads per second and 75 to 368 orders for the hot product. Treat the numbers as an order of magnitude.
 
 ## Run it yourself
 
