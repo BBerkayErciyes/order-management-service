@@ -38,11 +38,13 @@ public class OrderService
     private final ProductRepository productRepository;
     private final CustomerRepository customerRepository;
     private final MockPaymentProvider paymentProvider;
+    private final ProductCache productCache;
     private final Clock clock;
 
     public OrderService(OrderRepository orderRepository, ProductRepository productRepository, CustomerRepository customerRepository,
-                        MockPaymentProvider paymentProvider, Clock clock)
+                        MockPaymentProvider paymentProvider, ProductCache productCache, Clock clock)
     {
+        this.productCache = productCache;
         this.paymentProvider = paymentProvider;
         this.clock = clock;
         this.orderRepository = orderRepository;
@@ -176,8 +178,10 @@ public class OrderService
         return orderRepository.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
     }
 
+    /** For changing the stock. */
     private Map<Long, Product> lockProducts(Collection<Long> ids)
     {
+        productCache.evictAfterCommit(ids);
         return productRepository.findAllByIdForUpdate(ids).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
     }

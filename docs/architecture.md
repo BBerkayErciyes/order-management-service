@@ -1,6 +1,6 @@
 # Architecture
 
-One Spring Boot application and one PostgreSQL database. There is no message broker and no second service: every operation fits in a single database transaction.
+One Spring Boot application, one PostgreSQL database, and Redis for caching and login counters. There is no message broker and no second service: every operation fits in a single database transaction.
 
 ## Layers
 
@@ -79,6 +79,10 @@ The provider is a mock. It reports payments to `/api/webhooks/payments`:
 
 A job looks for unpaid orders every 30 seconds and expires each in its own transaction. Money for an order that has ended is marked `REFUND_DUE`; paying it back is manual.
 
+## Redis
+
+Single products are cached for 60 seconds and evicted after each commit that changes them. Orders always read PostgreSQL. Login attempts are counted in Redis, so all instances share the limit. If Redis fails, products come from PostgreSQL and logins are counted in memory.
+
 ## Errors
 
 All errors are RFC 7807 problem details (`application/problem+json`): 400 for bad input, 401, 403, 404, 409 for conflicts such as insufficient stock, 422 for a reused idempotency key, 429 for too many logins, and 500 without internal details.
@@ -90,5 +94,5 @@ All errors are RFC 7807 problem details (`application/problem+json`): 400 for ba
 ## Tests
 
 - Unit tests for the status rules, JWT handling and order logic.
-- Integration tests over HTTP against PostgreSQL in Testcontainers, including concurrent orders, cancels, retries and token refreshes.
+- Integration tests over HTTP against PostgreSQL and Redis in Testcontainers, including concurrent orders, cancels, retries and token refreshes.
 - GitHub Actions runs both, builds the image, starts it with docker compose and places an order.

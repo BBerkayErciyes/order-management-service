@@ -1,5 +1,7 @@
 # 7. Login rate limit in memory
 
+> The counters moved to Redis in [0013](0013-redis-for-cache-and-login-limit.md). Memory is now the fallback. The limits below still apply.
+
 **Decision:** At most 5 failed logins per email and address, and 50 per address over all emails, in 15 minutes. After that the answer is 429 with `Retry-After`. The counters live in a map in the application.
 
 **Why:** It needs no extra service. Counting per email and address, not per email alone, means a stranger can't lock someone out of their own account. Attempts are counted before the password check, so parallel requests can't get past the limit.

@@ -8,7 +8,7 @@ A REST API for a small shop: customers register and log in, browse products, and
 
 - Java 17
 - Spring Boot 4.0 (Web MVC, Data JPA, Security, Validation)
-- PostgreSQL 17, Flyway
+- PostgreSQL 17, Flyway, Redis 8
 - jjwt, springdoc-openapi, Lombok
 - JUnit, Mockito, Testcontainers
 - Docker, GitHub Actions
@@ -25,6 +25,7 @@ flowchart LR
         errors[Exception handler]
     end
     repositories --> db[(PostgreSQL)]
+    services -->|product cache, login counters| redis[(Redis)]
     filters -.->|error| errors
     controllers -.->|error| errors
     errors -.->|problem details| client
@@ -94,7 +95,7 @@ The API is at `http://localhost:8080` and Swagger UI at `http://localhost:8080/s
 
 ## Run without Docker
 
-You need JDK 17 or newer and a PostgreSQL server with an empty database called `ecommerce_db`.
+You need JDK 17 or newer and a PostgreSQL server with an empty database called `ecommerce_db`. Redis on `localhost:6379` is optional; without it the app logs warnings, skips the cache and counts logins in memory. Set `SPRING_DATA_REDIS_HOST` for another host.
 
 ```bash
 export SPRING_DATASOURCE_USERNAME=your_user
@@ -116,7 +117,7 @@ The default URL is `jdbc:postgresql://localhost:5432/ecommerce_db`; override it 
 ./mvnw test -DexcludedGroups=integration      # unit tests only
 ```
 
-The integration tests start PostgreSQL in Testcontainers. They include concurrent orders, cancels, retries and token refreshes.
+The integration tests start PostgreSQL and Redis in Testcontainers. They include concurrent orders, cancels, retries and token refreshes.
 
 ## Endpoints
 

@@ -13,13 +13,26 @@ services:
       timeout: 3s
       retries: 20
 
+  # Cache and login counters only, so nothing is written to disk
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   app:
     build: .
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/ecommerce_db
+      SPRING_DATA_REDIS_HOST: redis
       SPRING_DATASOURCE_USERNAME: orders
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
       JWT_SECRET: ${JWT_SECRET:?set it in .env}

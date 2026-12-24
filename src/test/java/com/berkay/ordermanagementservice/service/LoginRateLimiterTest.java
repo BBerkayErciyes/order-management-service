@@ -18,7 +18,8 @@ class LoginRateLimiterTest
     private static final Instant START = Instant.parse("2026-01-01T00:00:00Z");
 
     private final Clock clock = mock(Clock.class);
-    private final LoginRateLimiter limiter = new LoginRateLimiter(3, 5, Duration.ofMinutes(15), clock);
+    private final LoginAttemptStore store = new InMemoryLoginAttemptStore(clock);
+    private final LoginRateLimiter limiter = new LoginRateLimiter(3, 5, Duration.ofMinutes(15), store, store);
 
     @BeforeEach
     void setUp()

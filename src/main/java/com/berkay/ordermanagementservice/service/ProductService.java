@@ -12,6 +12,7 @@ import com.berkay.ordermanagementservice.exception.NotFoundException;
 import com.berkay.ordermanagementservice.repository.CategoryRepository;
 import com.berkay.ordermanagementservice.repository.ProductRepository;
 import com.berkay.ordermanagementservice.repository.ProductSpecifications;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,9 +23,11 @@ public class ProductService
 {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final ProductCache productCache;
 
-    public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository)
+    public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository, ProductCache productCache)
     {
+        this.productCache = productCache;
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
     }
@@ -37,6 +40,7 @@ public class ProductService
                 .map(ProductResponse::from));
     }
 
+    @Cacheable(ProductCache.NAME)
     @Transactional(readOnly = true)
     public ProductResponse getProduct(Long id)
     {
@@ -74,9 +78,10 @@ public class ProductService
         lockActive(id).setActive(false);
     }
 
-    /** Takes the same row lock as ordering, so an edit can't overwrite a stock change made by an order in progress. */
+    /** For changing a product. Takes the same row lock as ordering, so an edit can't overwrite a stock change made by an order in progress. */
     private Product lockActive(Long id)
     {
+        productCache.evictAfterCommit(List.of(id));
         return productRepository.findAllByIdForUpdate(List.of(id)).stream()
                 .filter(Product::isActive)
                 .findFirst()

@@ -8,19 +8,22 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.math.BigDecimal;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Runs the whole app against one PostgreSQL container shared by all integration tests. */
+/** Runs the whole app against one PostgreSQL and one Redis container shared by all integration tests. */
 @Tag("integration")
 @SpringBootTest(properties = {
         "app.jwt.secret=" + IntegrationTest.JWT_SECRET,
@@ -39,8 +42,12 @@ public abstract class IntegrationTest
     @ServiceConnection
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
 
+    @ServiceConnection(name = "redis")
+    protected static final GenericContainer<?> REDIS = new GenericContainer<>("redis:8-alpine").withExposedPorts(6379);
+
     static
     {
+        REDIS.start();
         POSTGRES.start();
     }
 
@@ -49,6 +56,9 @@ public abstract class IntegrationTest
 
     @Autowired
     protected JdbcTemplate jdbc;
+
+    @Autowired
+    protected StringRedisTemplate redis;
 
     @Autowired
     protected WebhookSignature signature;
@@ -63,6 +73,11 @@ public abstract class IntegrationTest
     void cleanDatabase()
     {
         jdbc.execute("TRUNCATE customers, products, categories RESTART IDENTITY CASCADE");
+        redis.execute((RedisCallback<Object>) connection ->
+        {
+            connection.serverCommands().flushDb();
+            return null;
+        });
     }
 
     protected void createCustomer(String email, String role)

@@ -43,6 +43,8 @@ class OrderServiceTest
     @Mock
     private MockPaymentProvider paymentProvider;
     @Mock
+    private ProductCache productCache;
+    @Mock
     private Clock clock;
     @InjectMocks
     private OrderService service;

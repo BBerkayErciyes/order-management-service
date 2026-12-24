@@ -16,9 +16,11 @@ public class CategoryService
 {
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
+    private final ProductCache productCache;
 
-    public CategoryService(CategoryRepository categoryRepository, ProductRepository productRepository)
+    public CategoryService(CategoryRepository categoryRepository, ProductRepository productRepository, ProductCache productCache)
     {
+        this.productCache = productCache;
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
     }
@@ -42,6 +44,8 @@ public class CategoryService
         Category category = find(id);
         requireFreeName(request.name(), id);
         category.setName(request.name());
+        // Cached products contain the name
+        productCache.clearAfterCommit();
         return CategoryResponse.from(category);
     }
 
