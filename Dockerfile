@@ -7,9 +7,10 @@ COPY src src
 # The cache mount keeps downloaded dependencies between builds
 RUN --mount=type=cache,target=/root/.m2 sh mvnw -B -ntp package -DskipTests
 
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
-RUN useradd --system --no-create-home app
+# The base image can be older than the latest security fixes
+RUN apk upgrade --no-cache && adduser -S -H app
 COPY --from=build /app/target/*.jar app.jar
 USER app
 EXPOSE 8080
