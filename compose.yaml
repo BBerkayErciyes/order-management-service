@@ -24,6 +24,12 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
       JWT_SECRET: ${JWT_SECRET:?set it in .env}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
     ports:
       - "${APP_PORT:-8080}:8080"
 

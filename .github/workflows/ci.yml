@@ -42,7 +42,7 @@ jobs:
             echo "JWT_SECRET=$(openssl rand -base64 32)"
             echo "SPRING_PROFILES_ACTIVE=dev"
           } > .env
-          docker compose up -d --build
+          docker compose up -d --build --wait
       - name: Log in and place an order
         run: sh scripts/smoke-test.sh
       - name: Show logs
