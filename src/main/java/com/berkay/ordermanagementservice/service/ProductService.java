@@ -3,6 +3,7 @@ package com.berkay.ordermanagementservice.service;
 import com.berkay.ordermanagementservice.dto.ProductRequest;
 import com.berkay.ordermanagementservice.entity.Product;
 import com.berkay.ordermanagementservice.repository.ProductRepository;
+import com.berkay.ordermanagementservice.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -32,7 +33,7 @@ public class ProductService
 
     public Product getProductById(Long id)
     {
-        return productRepository.findById(id).orElseThrow(() -> new RuntimeException("No product found!"));
+        return productRepository.findById(id).orElseThrow(() -> new NotFoundException("Product " + id + " not found."));
     }
 
     public Product updateProduct(Long id, ProductRequest request)

@@ -1,9 +1,12 @@
 package com.berkay.ordermanagementservice.service;
 
+import com.berkay.ordermanagementservice.dto.CustomerResponse;
 import com.berkay.ordermanagementservice.dto.CustomerUpdateRequest;
 import com.berkay.ordermanagementservice.entity.Customer;
+import com.berkay.ordermanagementservice.exception.NotFoundException;
 import com.berkay.ordermanagementservice.repository.CustomerRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CustomerService
@@ -15,23 +18,30 @@ public class CustomerService
         this.customerRepository = customerRepository;
     }
 
-    public Customer getCustomerByEmail(String email)
+    @Transactional(readOnly = true)
+    public CustomerResponse getProfile(String email)
     {
-        return customerRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found!"));
+        return CustomerResponse.from(findByEmail(email));
     }
 
-    public Customer updateCustomer(String email, CustomerUpdateRequest request)
+    @Transactional
+    public CustomerResponse updateProfile(String email, CustomerUpdateRequest request)
     {
-        Customer customer = getCustomerByEmail(email);
-        if(request.getFirstName() != null)
-            customer.setFirstName(request.getFirstName());
+        Customer customer = findByEmail(email);
+        if (request.firstName() != null)
+            customer.setFirstName(request.firstName());
 
-        if(request.getLastName() != null)
-            customer.setLastName(request.getLastName());
+        if (request.lastName() != null)
+            customer.setLastName(request.lastName());
 
-        if(request.getPhone() != null)
-            customer.setPhone(request.getPhone());
+        if (request.phone() != null)
+            customer.setPhone(request.phone());
 
-        return customerRepository.save(customer);
+        return CustomerResponse.from(customer);
+    }
+
+    private Customer findByEmail(String email)
+    {
+        return customerRepository.findByEmail(email).orElseThrow(() -> new NotFoundException("Customer not found."));
     }
 }

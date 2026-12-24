@@ -5,12 +5,15 @@ import com.berkay.ordermanagementservice.entity.Product;
 import com.berkay.ordermanagementservice.repository.CustomerRepository;
 import com.berkay.ordermanagementservice.repository.ProductRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.util.Arrays;
 
+/** Demo products and accounts for local use. Never active outside the dev profile. */
 @Component
+@Profile("dev")
 public class DataSeeder implements CommandLineRunner
 {
 
@@ -29,8 +32,6 @@ public class DataSeeder implements CommandLineRunner
     @Override
     public void run(String... args) throws Exception
     {
-        // NOTE: This data is for testing and development environments only.
-        // It is automatically loaded for testing when the project is launched.
         if (productRepository.count() == 0)
         {
             Product p1 = new Product();

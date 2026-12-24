@@ -6,9 +6,6 @@ import jakarta.validation.constraints.NotNull;
 public class OrderRequest
 {
 
-    @NotNull(message = "Customer ID cannot be empty!")
-    private Long customerId;
-
     @NotNull(message = "Product ID cannot be empty!")
     private Long productId;
 
@@ -20,21 +17,10 @@ public class OrderRequest
     {
     }
 
-    public OrderRequest(Long customerId, Long productId, Integer quantity)
+    public OrderRequest(Long productId, Integer quantity)
     {
-        this.customerId = customerId;
         this.productId = productId;
         this.quantity = quantity;
-    }
-
-    public Long getCustomerId()
-    {
-        return customerId;
-    }
-
-    public void setCustomerId(Long customerId)
-    {
-        this.customerId = customerId;
     }
 
     public Long getProductId()

@@ -1,6 +1,8 @@
 package com.berkay.ordermanagementservice.service;
 
-import com.berkay.ordermanagementservice.exception.BusinessException;
+import com.berkay.ordermanagementservice.exception.InsufficientStockException;
+import com.berkay.ordermanagementservice.exception.InvalidOrderStatusException;
+import com.berkay.ordermanagementservice.exception.NotFoundException;
 import com.berkay.ordermanagementservice.entity.Customer;
 import com.berkay.ordermanagementservice.entity.Order;
 import com.berkay.ordermanagementservice.entity.OrderItem;
@@ -32,18 +34,18 @@ public class OrderService
     }
 
     @Transactional
-    public Order placeOrder(Long customerId, Long productId, Integer quantity)
+    public Order placeOrder(String email, Long productId, Integer quantity)
     {
 
-        Customer customer = customerRepository.findById(customerId)
-                .orElseThrow(() -> new BusinessException("Customer ID not found: " + customerId));
+        Customer customer = customerRepository.findByEmail(email)
+                .orElseThrow(() -> new NotFoundException("Customer not found."));
 
         Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new BusinessException("Product ID not found: " + productId));
+                .orElseThrow(() -> new NotFoundException("Product ID not found: " + productId));
 
         if (product.getStockQuantity() < quantity)
         {
-            throw new BusinessException("Insufficient Stock! Current stock: " + product.getStockQuantity());
+            throw new InsufficientStockException("Insufficient Stock! Current stock: " + product.getStockQuantity());
         }
         product.setStockQuantity(product.getStockQuantity() - quantity);
         productRepository.save(product);
@@ -72,7 +74,7 @@ public class OrderService
     public List<Order> getUserOrders(String email)
     {
         Customer customer = customerRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException("User not found!"));
+                .orElseThrow(() -> new NotFoundException("User not found!"));
 
         return orderRepository.findByCustomerId(customer.getId());
     }
@@ -81,12 +83,12 @@ public class OrderService
     public Order getOrderDetails(Long orderId, String email)
     {
         Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new BusinessException("Order not found!"));
+                .orElseThrow(() -> new NotFoundException("Order not found!"));
 
 
         if (!order.getCustomer().getEmail().equals(email))
         {
-            throw new BusinessException("You are not authorized to view this order!");
+            throw new NotFoundException("Order not found!");
         }
 
         return order;
@@ -99,7 +101,7 @@ public class OrderService
 
         if (order.getStatus() == OrderStatus.SHIPPED || order.getStatus() == OrderStatus.DELIVERED)
         {
-            throw new BusinessException("Orders that have been shipped cannot be cancelled!");
+            throw new InvalidOrderStatusException("Orders that have been shipped cannot be cancelled!");
         }
 
         order.setStatus(OrderStatus.CANCELLED);
@@ -109,7 +111,7 @@ public class OrderService
     @Transactional
     public Order updateOrderStatus(Long orderId, OrderStatus newStatus)
     {
-        Order order = orderRepository.findById(orderId).orElseThrow(() -> new BusinessException("Order not found!"));
+        Order order = orderRepository.findById(orderId).orElseThrow(() -> new NotFoundException("Order not found!"));
         order.setStatus(newStatus);
         return orderRepository.save(order);
     }

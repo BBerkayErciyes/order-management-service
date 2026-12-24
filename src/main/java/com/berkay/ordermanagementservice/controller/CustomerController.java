@@ -1,9 +1,9 @@
 package com.berkay.ordermanagementservice.controller;
 
+import com.berkay.ordermanagementservice.dto.CustomerResponse;
 import com.berkay.ordermanagementservice.dto.CustomerUpdateRequest;
-import com.berkay.ordermanagementservice.entity.Customer;
 import com.berkay.ordermanagementservice.service.CustomerService;
-import org.springframework.http.ResponseEntity;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 import java.security.Principal;
 
@@ -11,7 +11,6 @@ import java.security.Principal;
 @RequestMapping("/api/customers")
 public class CustomerController
 {
-
     private final CustomerService customerService;
 
     public CustomerController(CustomerService customerService)
@@ -20,14 +19,14 @@ public class CustomerController
     }
 
     @GetMapping("/me")
-    public ResponseEntity<Customer> getMyProfile(Principal principal)
+    public CustomerResponse getMyProfile(Principal principal)
     {
-        return ResponseEntity.ok(customerService.getCustomerByEmail(principal.getName()));
+        return customerService.getProfile(principal.getName());
     }
 
     @PutMapping("/me")
-    public ResponseEntity<Customer> updateMyProfile(Principal principal, @RequestBody CustomerUpdateRequest request)
+    public CustomerResponse updateMyProfile(Principal principal, @Valid @RequestBody CustomerUpdateRequest request)
     {
-        return ResponseEntity.ok(customerService.updateCustomer(principal.getName(), request));
+        return customerService.updateProfile(principal.getName(), request);
     }
 }

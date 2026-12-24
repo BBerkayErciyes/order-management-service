@@ -25,9 +25,9 @@ public class OrderController
 
 
     @PostMapping
-    public ResponseEntity<Order> placeOrder(@Valid @RequestBody OrderRequest request)
+    public ResponseEntity<Order> placeOrder(Principal principal, @Valid @RequestBody OrderRequest request)
     {
-        Order result = orderService.placeOrder(request.getCustomerId(), request.getProductId(), request.getQuantity());
+        Order result = orderService.placeOrder(principal.getName(), request.getProductId(), request.getQuantity());
         return ResponseEntity.ok(result);
     }
 

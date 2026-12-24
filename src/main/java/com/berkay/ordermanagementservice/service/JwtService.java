@@ -1,82 +1,78 @@
 package com.berkay.ordermanagementservice.service;
 
-import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.io.DecodingException;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.security.Key;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.Function;
+import java.util.Optional;
 
 @Service
 public class JwtService
 {
+    private static final int MIN_KEY_BYTES = 32;
 
-    // This private key is very important! It is normally kept secret.
-    // It is a 256-bit encryption key.
-    private static final String SECRET_KEY = "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970";
+    private final Key key;
+    private final Duration expiration;
 
-    public String generateToken(String userName)
+    public JwtService(@Value("${app.jwt.secret}") String secret, @Value("${app.jwt.expiration}") Duration expiration)
     {
-        Map<String, Object> claims = new HashMap<>();
-        return createToken(claims, userName);
+        this.key = Keys.hmacShaKeyFor(decode(secret));
+        this.expiration = expiration;
     }
 
-    private String createToken(Map<String, Object> claims, String subject)
+    public String generateToken(String email)
     {
+        Instant now = Instant.now();
         return Jwts.builder()
-                .setClaims(claims)
-                .setSubject(subject)
-                .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60 * 10))
-                .signWith(getSignKey(), SignatureAlgorithm.HS256)
+                .setSubject(email)
+                .setIssuedAt(Date.from(now))
+                .setExpiration(Date.from(now.plus(expiration)))
+                .signWith(key, SignatureAlgorithm.HS256)
                 .compact();
     }
 
-    public String extractUsername(String token)
+    /** Returns the email in the token, or empty if the token is malformed, expired or signed with another key. */
+    public Optional<String> extractEmail(String token)
     {
-        return extractClaim(token, Claims::getSubject);
+        try
+        {
+            return Optional.ofNullable(Jwts.parserBuilder().setSigningKey(key).build()
+                    .parseClaimsJws(token).getBody().getSubject());
+        }
+        catch (JwtException | IllegalArgumentException e)
+        {
+            return Optional.empty();
+        }
     }
 
-    public boolean validateToken(String token, String username)
+    public Duration getExpiration()
     {
-        final String extractedUsername = extractUsername(token);
-        return (extractedUsername.equals(username) && !isTokenExpired(token));
+        return expiration;
     }
 
-    private Date extractExpiration(String token)
+    private static byte[] decode(String secret)
     {
-        return extractClaim(token, Claims::getExpiration);
-    }
-
-    private boolean isTokenExpired(String token)
-    {
-        return extractExpiration(token).before(new Date());
-    }
-
-    private <T> T extractClaim(String token, Function<Claims, T> claimsResolver)
-    {
-        final Claims claims = extractAllClaims(token);
-        return claimsResolver.apply(claims);
-    }
-
-    private Claims extractAllClaims(String token)
-    {
-        return Jwts
-                .parserBuilder()
-                .setSigningKey(getSignKey())
-                .build()
-                .parseClaimsJws(token)
-                .getBody();
-    }
-
-    private Key getSignKey()
-    {
-        byte[] keyBytes = Decoders.BASE64.decode(SECRET_KEY);
-        return Keys.hmacShaKeyFor(keyBytes);
+        byte[] bytes;
+        try
+        {
+            bytes = Decoders.BASE64.decode(secret);
+        }
+        catch (DecodingException e)
+        {
+            throw new IllegalStateException("JWT_SECRET must be Base64");
+        }
+        if (bytes.length < MIN_KEY_BYTES)
+        {
+            throw new IllegalStateException("JWT_SECRET must decode to at least " + MIN_KEY_BYTES + " bytes");
+        }
+        return bytes;
     }
 }
