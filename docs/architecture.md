@@ -95,4 +95,4 @@ All errors are RFC 7807 problem details (`application/problem+json`): 400 for ba
 
 - Unit tests for the status rules, JWT handling and order logic.
 - Integration tests over HTTP against PostgreSQL and Redis in Testcontainers, including concurrent orders, cancels, retries and token refreshes.
-- GitHub Actions runs both, builds the image, starts it with docker compose and places an order.
+- GitHub Actions runs both with a minimum coverage, starts everything with docker compose, places and pays an order, checks that each dashboard panel has data, and scans the image for known vulnerabilities.

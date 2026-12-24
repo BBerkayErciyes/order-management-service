@@ -122,11 +122,11 @@ The default URL is `jdbc:postgresql://localhost:5432/ecommerce_db`; override it 
 ## Tests
 
 ```bash
-./mvnw test                                   # everything, needs Docker
+./mvnw verify                                 # everything, needs Docker
 ./mvnw test -DexcludedGroups=integration      # unit tests only
 ```
 
-The integration tests start PostgreSQL and Redis in Testcontainers. They include concurrent orders, cancels, retries and token refreshes.
+The integration tests start PostgreSQL and Redis in Testcontainers. They include concurrent orders, cancels, payments, retries and token refreshes. `verify` also writes a coverage report to `target/site/jacoco/index.html` and fails below 85% of lines.
 
 ## Endpoints
 
