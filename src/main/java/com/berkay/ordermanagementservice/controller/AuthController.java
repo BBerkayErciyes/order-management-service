@@ -6,6 +6,7 @@ import com.berkay.ordermanagementservice.dto.RefreshRequest;
 import com.berkay.ordermanagementservice.dto.RegisterRequest;
 import com.berkay.ordermanagementservice.dto.TokenResponse;
 import com.berkay.ordermanagementservice.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -22,9 +23,9 @@ public class AuthController
     }
 
     @PostMapping("/login")
-    public TokenResponse login(@Valid @RequestBody LoginRequest request)
+    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http)
     {
-        return authService.login(request);
+        return authService.login(request, http.getRemoteAddr());
     }
 
     @PostMapping("/refresh")

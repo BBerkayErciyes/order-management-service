@@ -24,22 +24,27 @@ public class AuthService
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final LoginRateLimiter rateLimiter;
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public AuthService(AuthenticationManager authenticationManager, JwtService jwtService, RefreshTokenService refreshTokenService, CustomerRepository customerRepository, PasswordEncoder passwordEncoder)
+    public AuthService(AuthenticationManager authenticationManager, JwtService jwtService, RefreshTokenService refreshTokenService, LoginRateLimiter rateLimiter, CustomerRepository customerRepository, PasswordEncoder passwordEncoder)
     {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
+        this.rateLimiter = rateLimiter;
         this.customerRepository = customerRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
-    public TokenResponse login(LoginRequest request)
+    public TokenResponse login(LoginRequest request, String address)
     {
+        String email = normalizeEmail(request.email());
+        rateLimiter.beforeLogin(email, address);
         Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(normalizeEmail(request.email()), request.password()));
+                new UsernamePasswordAuthenticationToken(email, request.password()));
+        rateLimiter.loginSucceeded(email, address);
         return tokens(authentication.getName(), refreshTokenService.startSession(authentication.getName()));
     }
 

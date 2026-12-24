@@ -150,4 +150,18 @@ class SecurityTest extends IntegrationTest
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
+
+    @Test
+    void repeatedWrongPasswordsAreBlocked() throws Exception
+    {
+        String wrong = "{\"email\":\"limited@example.com\",\"password\":\"wrong\"}";
+        for (int i = 0; i < 5; i++)
+        {
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrong)).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrong))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    }
 }
