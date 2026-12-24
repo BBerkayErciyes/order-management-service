@@ -1,21 +1,23 @@
 package com.berkay.ordermanagementservice.controller;
 
 import com.berkay.ordermanagementservice.dto.OrderRequest;
-import com.berkay.ordermanagementservice.entity.Order;
+import com.berkay.ordermanagementservice.dto.OrderResponse;
+import com.berkay.ordermanagementservice.dto.PageResponse;
 import com.berkay.ordermanagementservice.enums.OrderStatus;
 import com.berkay.ordermanagementservice.service.OrderService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import java.net.URI;
 import java.security.Principal;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/orders")
 public class OrderController
 {
-
     private final OrderService orderService;
 
     public OrderController(OrderService orderService)
@@ -23,47 +25,45 @@ public class OrderController
         this.orderService = orderService;
     }
 
-
     @PostMapping
-    public ResponseEntity<Order> placeOrder(Principal principal, @Valid @RequestBody OrderRequest request)
+    public ResponseEntity<OrderResponse> placeOrder(Principal principal, @Valid @RequestBody OrderRequest request)
     {
-        Order result = orderService.placeOrder(principal.getName(), request.getProductId(), request.getQuantity());
-        return ResponseEntity.ok(result);
+        OrderResponse order = orderService.placeOrder(principal.getName(), request.items());
+        return ResponseEntity.created(URI.create("/api/orders/" + order.id())).body(order);
     }
 
     @GetMapping
-    public ResponseEntity<List<Order>> getMyOrders(Principal principal)
+    public PageResponse<OrderResponse> getMyOrders(Principal principal,
+                                                   @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
+                                                   @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size)
     {
-        List<Order> orders = orderService.getUserOrders(principal.getName());
-        return ResponseEntity.ok(orders);
+        return orderService.getCustomerOrders(principal.getName(), page, size);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Order> getOrderById(@PathVariable Long id, Principal principal)
+    public OrderResponse getOrder(@PathVariable Long id, Principal principal)
     {
-        Order order = orderService.getOrderDetails(id, principal.getName());
-        return ResponseEntity.ok(order);
+        return orderService.getCustomerOrder(id, principal.getName());
     }
 
     @PutMapping("/{id}/cancel")
-    public ResponseEntity<Order> cancelOrder(@PathVariable Long id, Principal principal)
+    public OrderResponse cancelOrder(@PathVariable Long id, Principal principal)
     {
-        Order order = orderService.cancelOrder(id, principal.getName());
-        return ResponseEntity.ok(order);
+        return orderService.cancelOrder(id, principal.getName());
     }
 
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Order> updateStatus(@PathVariable Long id, @RequestParam OrderStatus status)
+    public OrderResponse updateStatus(@PathVariable Long id, @RequestParam OrderStatus status)
     {
-        Order updatedOrder = orderService.updateOrderStatus(id, status);
-        return ResponseEntity.ok(updatedOrder);
+        return orderService.updateOrderStatus(id, status);
     }
 
     @GetMapping("/admin/all")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<List<Order>> getAllOrders()
+    public PageResponse<OrderResponse> getAllOrders(@RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
+                                                    @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size)
     {
-        return ResponseEntity.ok(orderService.getAllOrders());
+        return orderService.getAllOrders(page, size);
     }
 }

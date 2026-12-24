@@ -1,95 +1,62 @@
 package com.berkay.ordermanagementservice.entity;
 
 import com.berkay.ordermanagementservice.enums.OrderStatus;
+import com.berkay.ordermanagementservice.exception.InvalidOrderStatusException;
 import jakarta.persistence.*;
 import lombok.*;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
 @Table(name="orders")
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Order
 {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id;
-    private LocalDateTime orderDate;
+    private Long id;
+    private Instant orderDate;
+
+    @Column(precision = 19, scale = 2)
     private BigDecimal totalPrice;
 
     @Enumerated(EnumType.STRING)
     private OrderStatus status;
 
-    @JsonIgnore
-    @ManyToOne
-    @JoinColumn
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id")
     private Customer customer;
 
-    @JsonIgnore
-    @OneToMany(mappedBy = "order",cascade = CascadeType.ALL)
-    private List<OrderItem> orderItems;
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
+    @OrderBy("id")
+    private List<OrderItem> orderItems = new ArrayList<>();
 
-    public long getId()
-    {
-        return id;
-    }
-
-    public void setId(long id)
-    {
-        this.id = id;
-    }
-
-    public LocalDateTime getOrderDate()
-    {
-        return orderDate;
-    }
-
-    public void setOrderDate(LocalDateTime orderDate)
-    {
-        this.orderDate = orderDate;
-    }
-
-    public BigDecimal getTotalPrice()
-    {
-        return totalPrice;
-    }
-
-    public void setTotalPrice(BigDecimal totalPrice)
-    {
-        this.totalPrice = totalPrice;
-    }
-
-    public OrderStatus getStatus()
-    {
-        return status;
-    }
-
-    public void setStatus(OrderStatus status)
-    {
-        this.status = status;
-    }
-
-    public Customer getCustomer()
-    {
-        return customer;
-    }
-
-    public void setCustomer(Customer customer)
+    public Order(Customer customer)
     {
         this.customer = customer;
+        // PostgreSQL stores microseconds
+        this.orderDate = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        this.status = OrderStatus.NEW;
+        this.totalPrice = BigDecimal.ZERO;
     }
 
-    public List<OrderItem> getOrderItems()
+    public void addItem(Product product, int quantity)
     {
-        return orderItems;
+        OrderItem item = new OrderItem(this, product, quantity);
+        orderItems.add(item);
+        totalPrice = totalPrice.add(item.getLineTotal());
     }
 
-    public void setOrderItems(List<OrderItem> orderItems)
+    public void changeStatus(OrderStatus next)
     {
-        this.orderItems = orderItems;
+        if (!status.canChangeTo(next))
+        {
+            throw new InvalidOrderStatusException("Order " + id + " is " + status + " and can't change to " + next + ".");
+        }
+        status = next;
     }
 }

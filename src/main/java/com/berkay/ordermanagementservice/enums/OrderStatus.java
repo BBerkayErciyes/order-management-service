@@ -6,5 +6,16 @@ public enum OrderStatus
     APPROVED,
     SHIPPED,
     DELIVERED,
-    CANCELLED,
+    CANCELLED;
+
+    public boolean canChangeTo(OrderStatus next)
+    {
+        return switch (this)
+        {
+            case NEW -> next == APPROVED || next == CANCELLED;
+            case APPROVED -> next == SHIPPED || next == CANCELLED;
+            case SHIPPED -> next == DELIVERED;
+            case DELIVERED, CANCELLED -> false;
+        };
+    }
 }

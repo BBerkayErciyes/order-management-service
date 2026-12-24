@@ -1,26 +1,32 @@
 package com.berkay.ordermanagementservice.service;
 
-import com.berkay.ordermanagementservice.exception.InsufficientStockException;
-import com.berkay.ordermanagementservice.exception.InvalidOrderStatusException;
-import com.berkay.ordermanagementservice.exception.NotFoundException;
+import com.berkay.ordermanagementservice.dto.OrderRequest;
+import com.berkay.ordermanagementservice.dto.OrderResponse;
+import com.berkay.ordermanagementservice.dto.PageResponse;
 import com.berkay.ordermanagementservice.entity.Customer;
 import com.berkay.ordermanagementservice.entity.Order;
 import com.berkay.ordermanagementservice.entity.OrderItem;
 import com.berkay.ordermanagementservice.entity.Product;
 import com.berkay.ordermanagementservice.enums.OrderStatus;
+import com.berkay.ordermanagementservice.exception.NotFoundException;
 import com.berkay.ordermanagementservice.repository.CustomerRepository;
 import com.berkay.ordermanagementservice.repository.OrderRepository;
 import com.berkay.ordermanagementservice.repository.ProductRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class OrderService
 {
+    private static final Sort NEWEST_FIRST = Sort.by("id").descending();
 
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
@@ -34,90 +40,96 @@ public class OrderService
     }
 
     @Transactional
-    public Order placeOrder(String email, Long productId, Integer quantity)
+    public OrderResponse placeOrder(String email, List<OrderRequest.Item> items)
     {
-
         Customer customer = customerRepository.findByEmail(email)
                 .orElseThrow(() -> new NotFoundException("Customer not found."));
 
-        Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new NotFoundException("Product ID not found: " + productId));
+        // The same product may be listed twice
+        Map<Long, Integer> quantities = new TreeMap<>();
+        items.forEach(item -> quantities.merge(item.productId(), item.quantity(), Integer::sum));
 
-        if (product.getStockQuantity() < quantity)
+        Map<Long, Product> products = lockProducts(quantities.keySet());
+        Order order = new Order(customer);
+        quantities.forEach((productId, quantity) ->
         {
-            throw new InsufficientStockException("Insufficient Stock! Current stock: " + product.getStockQuantity());
-        }
-        product.setStockQuantity(product.getStockQuantity() - quantity);
-        productRepository.save(product);
-
-        Order order = new Order();
-        order.setCustomer(customer);
-        order.setOrderDate(LocalDateTime.now());
-        order.setStatus(OrderStatus.NEW);
-
-        BigDecimal totalPrice = product.getPrice().multiply(BigDecimal.valueOf(quantity));
-        order.setTotalPrice(totalPrice);
-
-        OrderItem orderItem = new OrderItem();
-        orderItem.setProduct(product);
-        orderItem.setQuantity(quantity);
-        orderItem.setUnitPrice(product.getPrice());
-        orderItem.setOrder(order);
-
-        List<OrderItem> items = new ArrayList<>();
-        items.add(orderItem);
-        order.setOrderItems(items);
-
-        return orderRepository.save(order);
+            Product product = products.get(productId);
+            if (product == null || !product.isActive())
+            {
+                throw new NotFoundException("Product " + productId + " not found.");
+            }
+            product.removeStock(quantity);
+            order.addItem(product, quantity);
+        });
+        return OrderResponse.from(orderRepository.save(order));
     }
 
-    public List<Order> getUserOrders(String email)
+    @Transactional(readOnly = true)
+    public PageResponse<OrderResponse> getCustomerOrders(String email, int page, int size)
     {
-        Customer customer = customerRepository.findByEmail(email)
-                .orElseThrow(() -> new NotFoundException("User not found!"));
-
-        return orderRepository.findByCustomerId(customer.getId());
+        return PageResponse.from(orderRepository.findByCustomerEmail(email, PageRequest.of(page, size, NEWEST_FIRST)).map(OrderResponse::from));
     }
 
-
-    public Order getOrderDetails(Long orderId, String email)
+    @Transactional(readOnly = true)
+    public PageResponse<OrderResponse> getAllOrders(int page, int size)
     {
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new NotFoundException("Order not found!"));
+        return PageResponse.from(orderRepository.findAll(PageRequest.of(page, size, NEWEST_FIRST)).map(OrderResponse::from));
+    }
 
+    /** Someone else's order is reported as missing, so ids can't be probed. */
+    @Transactional(readOnly = true)
+    public OrderResponse getCustomerOrder(Long id, String email)
+    {
+        return OrderResponse.from(orderRepository.findByIdAndCustomerEmail(id, email).orElseThrow(() -> notFound(id)));
+    }
 
+    @Transactional
+    public OrderResponse cancelOrder(Long id, String email)
+    {
+        Order order = lockOrder(id);
         if (!order.getCustomer().getEmail().equals(email))
         {
-            throw new NotFoundException("Order not found!");
+            throw notFound(id);
         }
-
-        return order;
+        return changeStatus(order, OrderStatus.CANCELLED);
     }
 
     @Transactional
-    public Order cancelOrder(Long orderId, String email)
+    public OrderResponse updateOrderStatus(Long id, OrderStatus status)
     {
-        Order order = getOrderDetails(orderId, email);
+        return changeStatus(lockOrder(id), status);
+    }
 
-        if (order.getStatus() == OrderStatus.SHIPPED || order.getStatus() == OrderStatus.DELIVERED)
+    private OrderResponse changeStatus(Order order, OrderStatus status)
+    {
+        order.changeStatus(status);
+        if (status == OrderStatus.CANCELLED)
         {
-            throw new InvalidOrderStatusException("Orders that have been shipped cannot be cancelled!");
+            returnStock(order);
         }
-
-        order.setStatus(OrderStatus.CANCELLED);
-        return orderRepository.save(order);
+        return OrderResponse.from(order);
     }
 
-    @Transactional
-    public Order updateOrderStatus(Long orderId, OrderStatus newStatus)
+    private void returnStock(Order order)
     {
-        Order order = orderRepository.findById(orderId).orElseThrow(() -> new NotFoundException("Order not found!"));
-        order.setStatus(newStatus);
-        return orderRepository.save(order);
+        List<OrderItem> items = order.getOrderItems();
+        Map<Long, Product> products = lockProducts(items.stream().map(item -> item.getProduct().getId()).toList());
+        items.forEach(item -> products.get(item.getProduct().getId()).addStock(item.getQuantity()));
     }
 
-    public List<Order> getAllOrders()
+    private Order lockOrder(Long id)
     {
-        return orderRepository.findAll();
+        return orderRepository.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
+    }
+
+    private Map<Long, Product> lockProducts(Collection<Long> ids)
+    {
+        return productRepository.findAllByIdForUpdate(ids).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+    }
+
+    private static NotFoundException notFound(Long id)
+    {
+        return new NotFoundException("Order " + id + " not found.");
     }
 }

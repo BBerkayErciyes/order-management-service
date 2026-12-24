@@ -2,80 +2,44 @@ package com.berkay.ordermanagementservice.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
 
 @Entity
 @Table(name="order_items")
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OrderItem
 {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id;
+    private Long id;
 
-    @JsonIgnore
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "order_id")
     private Order order;
 
-    @JsonIgnore
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "product_id")
     private Product product;
 
-    private int quantity;
+    /** Name and price at the time of the order. */
+    private String productName;
+
+    @Column(precision = 19, scale = 2)
     private BigDecimal unitPrice;
+    private int quantity;
 
-    public long getId()
-    {
-        return id;
-    }
-
-    public void setId(long id)
-    {
-        this.id = id;
-    }
-
-    public Order getOrder()
-    {
-        return order;
-    }
-
-    public void setOrder(Order order)
+    OrderItem(Order order, Product product, int quantity)
     {
         this.order = order;
-    }
-
-    public Product getProduct()
-    {
-        return product;
-    }
-
-    public void setProduct(Product product)
-    {
         this.product = product;
-    }
-
-    public int getQuantity()
-    {
-        return quantity;
-    }
-
-    public void setQuantity(int quantity)
-    {
+        this.productName = product.getName();
+        this.unitPrice = product.getPrice();
         this.quantity = quantity;
     }
 
-    public BigDecimal getUnitPrice()
+    public BigDecimal getLineTotal()
     {
-        return unitPrice;
-    }
-
-    public void setUnitPrice(BigDecimal unitPrice)
-    {
-        this.unitPrice = unitPrice;
+        return unitPrice.multiply(BigDecimal.valueOf(quantity));
     }
 }
