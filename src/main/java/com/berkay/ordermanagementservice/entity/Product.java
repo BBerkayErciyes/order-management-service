@@ -21,6 +21,10 @@ public class Product
     private BigDecimal price;
     private int stockQuantity;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private Category category;
+
     /** False once deleted. The row stays because old orders refer to it. */
     private boolean active = true;
 

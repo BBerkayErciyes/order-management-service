@@ -1,14 +1,18 @@
 package com.berkay.ordermanagementservice.service;
 
 import com.berkay.ordermanagementservice.dto.PageResponse;
+import com.berkay.ordermanagementservice.dto.ProductFilter;
 import com.berkay.ordermanagementservice.dto.ProductRequest;
 import com.berkay.ordermanagementservice.dto.ProductResponse;
 import com.berkay.ordermanagementservice.dto.ProductUpdateRequest;
+import com.berkay.ordermanagementservice.entity.Category;
 import com.berkay.ordermanagementservice.entity.Product;
+import com.berkay.ordermanagementservice.enums.ProductSort;
 import com.berkay.ordermanagementservice.exception.NotFoundException;
+import com.berkay.ordermanagementservice.repository.CategoryRepository;
 import com.berkay.ordermanagementservice.repository.ProductRepository;
+import com.berkay.ordermanagementservice.repository.ProductSpecifications;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -16,26 +20,21 @@ import java.util.List;
 @Service
 public class ProductService
 {
-    private static final Sort BY_ID = Sort.by("id");
-
     private final ProductRepository productRepository;
+    private final CategoryRepository categoryRepository;
 
-    public ProductService(ProductRepository productRepository)
+    public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository)
     {
+        this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<ProductResponse> getProducts(int page, int size)
-    {
-        return PageResponse.from(productRepository.findByActiveTrue(PageRequest.of(page, size, BY_ID)).map(ProductResponse::from));
-    }
-
-    @Transactional(readOnly = true)
-    public PageResponse<ProductResponse> searchProducts(String name, int page, int size)
+    public PageResponse<ProductResponse> getProducts(ProductFilter filter, ProductSort sort, int page, int size)
     {
         return PageResponse.from(productRepository
-                .findByActiveTrueAndNameContainingIgnoreCase(name, PageRequest.of(page, size, BY_ID)).map(ProductResponse::from));
+                .findAll(ProductSpecifications.activeAndMatching(filter), PageRequest.of(page, size, sort.toSort()))
+                .map(ProductResponse::from));
     }
 
     @Transactional(readOnly = true)
@@ -50,6 +49,7 @@ public class ProductService
         Product product = new Product();
         product.setName(request.name());
         product.setPrice(request.price());
+        product.setCategory(findCategory(request.categoryId()));
         product.setStockQuantity(request.stockQuantity());
         return ProductResponse.from(productRepository.save(product));
     }
@@ -60,6 +60,7 @@ public class ProductService
         Product product = lockActive(id);
         product.setName(request.name());
         product.setPrice(request.price());
+        product.setCategory(findCategory(request.categoryId()));
         if (request.stockQuantity() != null)
         {
             product.setStockQuantity(request.stockQuantity());
@@ -80,6 +81,12 @@ public class ProductService
                 .filter(Product::isActive)
                 .findFirst()
                 .orElseThrow(() -> notFound(id));
+    }
+
+    private Category findCategory(Long id)
+    {
+        return id == null ? null : categoryRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Category " + id + " not found."));
     }
 
     private static NotFoundException notFound(Long id)

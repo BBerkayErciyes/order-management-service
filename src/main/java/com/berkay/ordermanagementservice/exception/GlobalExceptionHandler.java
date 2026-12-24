@@ -93,7 +93,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request)
     {
         List<FieldProblem> errors = ex.getBindingResult().getFieldErrors().stream()
-                .map(e -> new FieldProblem(e.getField(), e.getDefaultMessage()))
+                .map(GlobalExceptionHandler::fieldProblem)
                 .toList();
         return handleExceptionInternal(ex, validationProblem(errors), headers, status, request);
     }
@@ -103,10 +103,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler
     {
         List<FieldProblem> errors = ex.getParameterValidationResults().stream()
                 .flatMap(result -> result.getResolvableErrors().stream()
-                        .map(e -> new FieldProblem(e instanceof FieldError field ? field.getField() : result.getMethodParameter().getParameterName(),
-                                e.getDefaultMessage())))
+                        .map(e -> e instanceof FieldError field
+                                ? fieldProblem(field)
+                                : new FieldProblem(result.getMethodParameter().getParameterName(), e.getDefaultMessage())))
                 .toList();
         return handleExceptionInternal(ex, validationProblem(errors), headers, status, request);
+    }
+
+    /** The default message of a failed conversion names Java classes, so it is replaced. */
+    private static FieldProblem fieldProblem(FieldError error)
+    {
+        return new FieldProblem(error.getField(), error.isBindingFailure() ? "has the wrong format" : error.getDefaultMessage());
     }
 
     private static ProblemDetail validationProblem(List<FieldProblem> errors)

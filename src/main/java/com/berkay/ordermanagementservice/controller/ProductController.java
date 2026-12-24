@@ -1,13 +1,16 @@
 package com.berkay.ordermanagementservice.controller;
 
 import com.berkay.ordermanagementservice.dto.PageResponse;
+import com.berkay.ordermanagementservice.dto.ProductFilter;
 import com.berkay.ordermanagementservice.dto.ProductRequest;
 import com.berkay.ordermanagementservice.dto.ProductResponse;
 import com.berkay.ordermanagementservice.dto.ProductUpdateRequest;
+import com.berkay.ordermanagementservice.enums.ProductSort;
 import com.berkay.ordermanagementservice.service.ProductService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,10 +37,12 @@ public class ProductController
     }
 
     @GetMapping
-    public PageResponse<ProductResponse> getProducts(@RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
+    public PageResponse<ProductResponse> getProducts(@Valid @ParameterObject ProductFilter filter,
+                                                     @RequestParam(defaultValue = "OLDEST") ProductSort sort,
+                                                     @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
                                                      @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size)
     {
-        return productService.getProducts(page, size);
+        return productService.getProducts(filter, sort, page, size);
     }
 
     @GetMapping("/search")
@@ -45,7 +50,7 @@ public class ProductController
                                                         @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
                                                         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size)
     {
-        return productService.searchProducts(name, page, size);
+        return productService.getProducts(ProductFilter.byName(name), ProductSort.OLDEST, page, size);
     }
 
     @GetMapping("/{id}")

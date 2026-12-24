@@ -121,12 +121,16 @@ The integration tests start PostgreSQL in Testcontainers. They include concurren
 | POST | `/api/auth/login` | Public | Body: `email`, `password`. Returns `accessToken` and `refreshToken` |
 | POST | `/api/auth/refresh` | Public | Body: `refreshToken`. Returns new tokens |
 | POST | `/api/auth/logout` | Public | Body: `refreshToken`. Ends that login |
-| GET | `/api/products` | Logged in | List products |
+| GET | `/api/products` | Logged in | List products. Filters: `categoryId`, `name`, `minPrice`, `maxPrice`, `inStock`. `sort`: `OLDEST`, `NEWEST`, `NAME`, `PRICE_ASC`, `PRICE_DESC` |
 | GET | `/api/products/{id}` | Logged in | Get one product |
 | GET | `/api/products/search?name=` | Logged in | Search by name, case-insensitive |
-| POST | `/api/products` | Admin | Create a product. Body: `name`, `price`, `stockQuantity` |
-| PUT | `/api/products/{id}` | Admin | Update a product. Leave out `stockQuantity` to keep the stock |
+| POST | `/api/products` | Admin | Create a product. Body: `name`, `price`, `stockQuantity`, `categoryId` (optional) |
+| PUT | `/api/products/{id}` | Admin | Update a product. Leave out `stockQuantity` to keep the stock; leaving out `categoryId` removes the category |
 | DELETE | `/api/products/{id}` | Admin | Take a product off sale. Old orders keep it |
+| GET | `/api/categories` | Logged in | List categories |
+| POST | `/api/categories` | Admin | Create a category. Body: `name` |
+| PUT | `/api/categories/{id}` | Admin | Rename a category |
+| DELETE | `/api/categories/{id}` | Admin | Delete a category without products on sale |
 | GET | `/api/customers/me` | Logged in | Get your profile |
 | PUT | `/api/customers/me` | Logged in | Update `firstName`, `lastName` or `phone` |
 | POST | `/api/orders` | Logged in | Place an order |
@@ -164,7 +168,7 @@ Every response has an `X-Request-Id` header, and the same id is on the log lines
 
 ## Demo accounts
 
-Only created in the `dev` profile, when the customers table is empty. The profile also adds two sample products.
+Only created in the `dev` profile, when the customers table is empty. The profile also adds two categories and two products.
 
 | Role | Email | Password |
 | --- | --- | --- |

@@ -1,7 +1,9 @@
 package com.berkay.ordermanagementservice.util;
 
+import com.berkay.ordermanagementservice.entity.Category;
 import com.berkay.ordermanagementservice.entity.Customer;
 import com.berkay.ordermanagementservice.entity.Product;
+import com.berkay.ordermanagementservice.repository.CategoryRepository;
 import com.berkay.ordermanagementservice.repository.CustomerRepository;
 import com.berkay.ordermanagementservice.repository.ProductRepository;
 import org.springframework.boot.CommandLineRunner;
@@ -18,13 +20,15 @@ public class DataSeeder implements CommandLineRunner
 {
 
     private final ProductRepository productRepository;
+    private final CategoryRepository categoryRepository;
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
 
 
-    public DataSeeder(ProductRepository productRepository, CustomerRepository customerRepository, PasswordEncoder passwordEncoder)
+    public DataSeeder(ProductRepository productRepository, CategoryRepository categoryRepository, CustomerRepository customerRepository, PasswordEncoder passwordEncoder)
     {
         this.productRepository = productRepository;
+        this.categoryRepository = categoryRepository;
         this.customerRepository = customerRepository;
         this.passwordEncoder = passwordEncoder;
     }
@@ -32,16 +36,20 @@ public class DataSeeder implements CommandLineRunner
     @Override
     public void run(String... args) throws Exception
     {
-        if (productRepository.count() == 0)
+        if (productRepository.count() == 0 && categoryRepository.count() == 0)
         {
+            Category computers = categoryRepository.save(new Category("Computers"));
+            Category accessories = categoryRepository.save(new Category("Accessories"));
             Product p1 = new Product();
             p1.setName("Gaming Laptop");
             p1.setPrice(new BigDecimal(999));
             p1.setStockQuantity(10);
+            p1.setCategory(computers);
             Product p2 = new Product();
             p2.setName("Wireless Mouse");
             p2.setPrice(new BigDecimal(30));
             p2.setStockQuantity(50);
+            p2.setCategory(accessories);
             productRepository.saveAll(Arrays.asList(p1, p2));
         }
 

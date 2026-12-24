@@ -29,7 +29,8 @@ One Spring Boot application and one PostgreSQL database. There is no message bro
 
 - `customers`: unique email, BCrypt hash, role (`ROLE_USER` or `ROLE_ADMIN`).
 - `login_sessions`: one row per login, with a hash of the current refresh token.
-- `products`: price, stock (`CHECK >= 0`), `active` flag. Deleting a product clears the flag, so old orders stay intact.
+- `categories`: unique name. A product has at most one.
+- `products`: price, stock (`CHECK >= 0`), `active` flag, category. Each sort option has an index. Deleting a product clears the flag, so old orders stay intact.
 - `orders`: customer, date, status, total, optional idempotency key (unique per customer).
 - `order_status_changes`: old and new status, time, and who made the change.
 - `order_items`: product, quantity, and the name and price at the time of the order.
