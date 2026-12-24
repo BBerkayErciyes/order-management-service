@@ -86,7 +86,7 @@ Fill in `POSTGRES_PASSWORD` and `JWT_SECRET` in `.env`. The secret is Base64 and
 docker compose up --build
 ```
 
-The API is at `http://localhost:8080` and Swagger UI at `http://localhost:8080/swagger-ui.html`. Swagger UI is only on in the `dev` profile, which `.env.example` sets. `docker compose down -v` stops everything and deletes the database.
+The API is at `http://localhost:8080` and Swagger UI at `http://localhost:8080/swagger-ui.html`. Swagger UI is only on in the `dev` profile, which `.env.example` sets. The port is only open on your own machine, not to the network. `docker compose down -v` stops everything and deletes the database.
 
 ## Run without Docker
 
