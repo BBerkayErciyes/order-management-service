@@ -23,13 +23,15 @@ public class AuthService
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public AuthService(AuthenticationManager authenticationManager, JwtService jwtService, CustomerRepository customerRepository, PasswordEncoder passwordEncoder)
+    public AuthService(AuthenticationManager authenticationManager, JwtService jwtService, RefreshTokenService refreshTokenService, CustomerRepository customerRepository, PasswordEncoder passwordEncoder)
     {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
         this.customerRepository = customerRepository;
         this.passwordEncoder = passwordEncoder;
     }
@@ -38,7 +40,23 @@ public class AuthService
     {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(normalizeEmail(request.email()), request.password()));
-        return new TokenResponse(jwtService.generateToken(authentication.getName()), "Bearer", jwtService.getExpiration().toSeconds());
+        return tokens(authentication.getName(), refreshTokenService.startSession(authentication.getName()));
+    }
+
+    public TokenResponse refresh(String refreshToken)
+    {
+        RefreshTokenService.Rotated rotated = refreshTokenService.rotate(refreshToken);
+        return tokens(rotated.email(), rotated.refreshToken());
+    }
+
+    public void logout(String refreshToken)
+    {
+        refreshTokenService.endSession(refreshToken);
+    }
+
+    private TokenResponse tokens(String email, String refreshToken)
+    {
+        return new TokenResponse(jwtService.generateToken(email), "Bearer", jwtService.getExpiration().toSeconds(), refreshToken);
     }
 
     public CustomerResponse register(RegisterRequest request)

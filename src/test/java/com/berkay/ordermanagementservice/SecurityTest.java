@@ -46,7 +46,7 @@ class SecurityTest extends IntegrationTest
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
-                .andExpect(jsonPath("$.expiresIn").value(36000));
+                .andExpect(jsonPath("$.expiresIn").value(900));
 
         mvc.perform(get("/api/customers/me").with(as("ada@example.com")))
                 .andExpect(status().isOk())

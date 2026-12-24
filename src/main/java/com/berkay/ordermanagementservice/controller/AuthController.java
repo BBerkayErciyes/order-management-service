@@ -2,6 +2,7 @@ package com.berkay.ordermanagementservice.controller;
 
 import com.berkay.ordermanagementservice.dto.CustomerResponse;
 import com.berkay.ordermanagementservice.dto.LoginRequest;
+import com.berkay.ordermanagementservice.dto.RefreshRequest;
 import com.berkay.ordermanagementservice.dto.RegisterRequest;
 import com.berkay.ordermanagementservice.dto.TokenResponse;
 import com.berkay.ordermanagementservice.service.AuthService;
@@ -24,6 +25,19 @@ public class AuthController
     public TokenResponse login(@Valid @RequestBody LoginRequest request)
     {
         return authService.login(request);
+    }
+
+    @PostMapping("/refresh")
+    public TokenResponse refresh(@Valid @RequestBody RefreshRequest request)
+    {
+        return authService.refresh(request.refreshToken());
+    }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@Valid @RequestBody RefreshRequest request)
+    {
+        authService.logout(request.refreshToken());
     }
 
     @PostMapping("/register")
