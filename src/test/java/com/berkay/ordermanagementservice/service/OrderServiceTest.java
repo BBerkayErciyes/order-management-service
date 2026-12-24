@@ -19,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 
@@ -39,6 +40,10 @@ class OrderServiceTest
     private ProductRepository products;
     @Mock
     private CustomerRepository customers;
+    @Mock
+    private MockPaymentProvider paymentProvider;
+    @Mock
+    private Clock clock;
     @InjectMocks
     private OrderService service;
 
@@ -87,7 +92,7 @@ class OrderServiceTest
     @Test
     void cancelReturnsStockOnce()
     {
-        Order order = new Order(customer, null);
+        Order order = new Order(customer, null, null);
         order.addItem(laptop, 2);
         when(orders.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
 
@@ -99,7 +104,7 @@ class OrderServiceTest
     @Test
     void cannotCancelSomeoneElsesOrder()
     {
-        when(orders.findByIdForUpdate(1L)).thenReturn(Optional.of(new Order(customer, null)));
+        when(orders.findByIdForUpdate(1L)).thenReturn(Optional.of(new Order(customer, null, null)));
         assertThatThrownBy(() -> service.cancelOrder(1L, "b@example.com")).isInstanceOf(NotFoundException.class);
     }
 

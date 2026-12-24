@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks a running app that was started with the dev profile: logs in and places an order.
+# Checks a running app that was started with the dev profile: logs in, places an order and pays it.
 set -eu
 BASE_URL="${1:-http://localhost:8080}"
 
@@ -12,4 +12,10 @@ order=$(curl -fsS "$BASE_URL/api/orders" -H "Authorization: Bearer $token" -H 'C
   -d '{"items":[{"productId":1,"quantity":1},{"productId":2,"quantity":2}]}')
 echo "$order"
 echo "$order" | grep -q '"status":"NEW"'
+
+# The mock provider sends a signed webhook back to the app
+id=$(echo "$order" | sed 's/^{"id":\([0-9]*\).*/\1/')
+reference=$(echo "$order" | sed 's/.*"reference":"\([^"]*\)".*/\1/')
+curl -fsS -X POST "$BASE_URL/api/dev/payments/$reference" -H "Authorization: Bearer $token" | grep '"webhookStatus":204'
+curl -fsS "$BASE_URL/api/orders/$id" -H "Authorization: Bearer $token" | grep -q '"status":"PAID"'
 echo "Smoke test passed"

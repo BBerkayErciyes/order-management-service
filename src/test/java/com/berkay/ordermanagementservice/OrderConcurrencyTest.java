@@ -70,6 +70,7 @@ class OrderConcurrencyTest extends IntegrationTest
     {
         long product = createProduct("Laptop", "100", 5);
         Long order = orderService.placeOrder(USER, null, List.of(new Item(product, 3))).id();
+        payOrder(order);
         orderService.updateOrderStatus(order, OrderStatus.APPROVED, ADMIN);
 
         List<Throwable> results = Concurrently.run(2, i -> orderService.updateOrderStatus(order, i == 0 ? OrderStatus.CANCELLED : OrderStatus.SHIPPED, ADMIN));

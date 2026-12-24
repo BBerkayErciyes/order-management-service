@@ -32,6 +32,9 @@ public class Order
     /** Sent by the client to make retries safe. Null if it didn't send one. */
     private String idempotencyKey;
 
+    @Embedded
+    private Payment payment;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "customer_id")
     private Customer customer;
@@ -44,8 +47,9 @@ public class Order
     @OrderBy("id")
     private List<OrderStatusChange> statusChanges = new ArrayList<>();
 
-    public Order(Customer customer, String idempotencyKey)
+    public Order(Customer customer, String idempotencyKey, Payment payment)
     {
+        this.payment = payment;
         this.idempotencyKey = idempotencyKey;
         this.customer = customer;
         // PostgreSQL stores microseconds
@@ -76,5 +80,20 @@ public class Order
         }
         statusChanges.add(new OrderStatusChange(this, status, next, actor));
         status = next;
+        if (next.returnsStock() && payment != null)
+        {
+            payment.orderEnded();
+        }
+    }
+
+    /** Pays an open order. For an order that has ended, only the payment changes. */
+    public void paymentReceived()
+    {
+        boolean open = status == OrderStatus.NEW;
+        payment.received(open);
+        if (open)
+        {
+            changeStatus(OrderStatus.PAID, Actor.PAYMENT_PROVIDER);
+        }
     }
 }

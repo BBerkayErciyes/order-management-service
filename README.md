@@ -61,13 +61,17 @@ An order moves through these statuses:
 ```mermaid
 stateDiagram-v2
     [*] --> NEW
-    NEW --> APPROVED
+    NEW --> PAID: payment webhook
+    NEW --> EXPIRED: not paid in 30 minutes, stock returned
+    PAID --> APPROVED
+    PAID --> CANCELLED: stock returned
     APPROVED --> SHIPPED
     SHIPPED --> DELIVERED
     NEW --> CANCELLED: stock returned
     APPROVED --> CANCELLED: stock returned
     DELIVERED --> [*]
     CANCELLED --> [*]
+    EXPIRED --> [*]
 ```
 
 More detail is in [docs/architecture.md](docs/architecture.md). The trade-offs are in [docs/adr](docs/adr).
@@ -80,7 +84,7 @@ cd order-management-service
 cp .env.example .env
 ```
 
-Fill in `POSTGRES_PASSWORD` and `JWT_SECRET` in `.env`. The secret is Base64 and at least 32 bytes; `openssl rand -base64 32` prints one. Then:
+Fill in the empty values in `.env`. The comments there say how to generate the secrets. Then:
 
 ```bash
 docker compose up --build
@@ -96,6 +100,7 @@ You need JDK 17 or newer and a PostgreSQL server with an empty database called `
 export SPRING_DATASOURCE_USERNAME=your_user
 export SPRING_DATASOURCE_PASSWORD=your_password
 export JWT_SECRET=$(openssl rand -base64 32)
+export PAYMENT_WEBHOOK_SECRET=$(openssl rand -hex 32)
 export SPRING_PROFILES_ACTIVE=dev
 ./mvnw spring-boot:run
 ```
@@ -140,6 +145,8 @@ The integration tests start PostgreSQL in Testcontainers. They include concurren
 | PUT | `/api/orders/{id}/cancel` | Logged in | Cancel your order before it ships. Returns the stock |
 | PATCH | `/api/orders/{id}/status?status=` | Admin | Move an order to its next status |
 | GET | `/api/orders/admin/all` | Admin | List all orders |
+| POST | `/api/webhooks/payments` | Signature | Called by the payment provider |
+| POST | `/api/dev/payments/{reference}` | Logged in, `dev` only | Pay an order at the mock provider. `succeeded=false` lets it fail |
 | GET | `/actuator/health` | Public | Health. Also `/liveness` and `/readiness` below it |
 
 Send the access token as `Authorization: Bearer <token>`. It expires after 15 minutes; use the refresh token to get a new one. Each refresh token works once, and using an old one ends the login. After 7 days you have to log in again.
@@ -157,6 +164,8 @@ An order can hold several products:
 If any product is missing or short on stock, nothing is ordered.
 
 To retry safely, send an `Idempotency-Key` header with a unique value per order. Repeating the request returns the first order instead of creating another. The same key with different items gives 422.
+
+A new order has to be paid within 30 minutes, or it expires and the stock is returned. Payments are a mock, no money moves. In the `dev` profile, call `/api/dev/payments/{reference}` with the `payment.reference` of the order. The mock provider then sends a signed webhook, and the order becomes `PAID`.
 
 Errors are RFC 7807 problem details:
 

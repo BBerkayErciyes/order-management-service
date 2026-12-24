@@ -1,22 +1,32 @@
 package com.berkay.ordermanagementservice;
 
 import com.berkay.ordermanagementservice.service.JwtService;
+import com.berkay.ordermanagementservice.service.WebhookSignature;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.math.BigDecimal;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 /** Runs the whole app against one PostgreSQL container shared by all integration tests. */
 @Tag("integration")
-@SpringBootTest(properties = "app.jwt.secret=" + IntegrationTest.JWT_SECRET)
+@SpringBootTest(properties = {
+        "app.jwt.secret=" + IntegrationTest.JWT_SECRET,
+        "app.payment.webhook-secret=test-only-webhook-secret-1234567890",
+        // Tests call the job themselves
+        "app.payment.expiry-interval=1d"})
 @AutoConfigureMockMvc
 public abstract class IntegrationTest
 {
@@ -39,6 +49,9 @@ public abstract class IntegrationTest
 
     @Autowired
     protected JdbcTemplate jdbc;
+
+    @Autowired
+    protected WebhookSignature signature;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -67,6 +80,20 @@ public abstract class IntegrationTest
     protected int stockOf(long productId)
     {
         return jdbc.queryForObject("SELECT stock_quantity FROM products WHERE id = ?", Integer.class, productId);
+    }
+
+    protected ResultActions webhook(String body, String signatureHeader) throws Exception
+    {
+        var request = post("/api/webhooks/payments").contentType(MediaType.APPLICATION_JSON).content(body);
+        return mvc.perform(signatureHeader == null ? request : request.header(WebhookSignature.HEADER, signatureHeader));
+    }
+
+    protected void payOrder(long id) throws Exception
+    {
+        String body = jdbc.queryForObject("""
+                SELECT json_build_object('id', 'evt-' || id, 'type', 'payment.succeeded', 'reference', payment_reference, 'amount', total_price)::text
+                FROM orders WHERE id = ?""", String.class, id);
+        webhook(body, signature.sign(body.getBytes())).andExpect(status().isNoContent());
     }
 
     /** Adds a real token, so the request goes through the JWT filter. */

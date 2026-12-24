@@ -22,6 +22,7 @@ One Spring Boot application and one PostgreSQL database. There is no message bro
 - Failed logins are limited per email and address, and per address.
 - The customer for an order is always the logged-in one. The request has no customer id.
 - Missing or bad credentials give 401, a missing role gives 403.
+- Webhooks have no login. They need a valid signature.
 - Someone else's order gives 404, so ids can't be probed.
 - Demo accounts, demo products and Swagger UI exist only in the `dev` profile.
 
@@ -31,7 +32,8 @@ One Spring Boot application and one PostgreSQL database. There is no message bro
 - `login_sessions`: one row per login, with a hash of the current refresh token.
 - `categories`: unique name. A product has at most one.
 - `products`: price, stock (`CHECK >= 0`), `active` flag, category. Each sort option has an index. Deleting a product clears the flag, so old orders stay intact.
-- `orders`: customer, date, status, total, optional idempotency key (unique per customer).
+- `orders`: customer, date, status, total, optional idempotency key (unique per customer), payment reference, status and due time.
+- `payment_events`: ids of processed webhooks.
 - `order_status_changes`: old and new status, time, and who made the change.
 - `order_items`: product, quantity, and the name and price at the time of the order.
 
@@ -45,19 +47,37 @@ In one transaction:
 2. If there is an `Idempotency-Key`, lock the customer row and look for an order with that key. If it has the same items, return it and stop.
 3. Lock the product rows with `SELECT ... FOR UPDATE`, ordered by id.
 4. For each product, check that it exists and has enough stock, and reduce the stock.
-5. Insert the order with its items.
+5. Insert the order with its items and a payment reference.
 
 Any failure rolls back everything. Locking in id order keeps two orders for the same products from deadlocking.
 
 ## Order status
 
-```
-NEW ------> APPROVED ------> SHIPPED ------> DELIVERED
- |              |
- +--------------+-------> CANCELLED
+```mermaid
+stateDiagram-v2
+    [*] --> NEW
+    NEW --> PAID: payment webhook
+    NEW --> EXPIRED: not paid in time
+    NEW --> CANCELLED
+    PAID --> APPROVED
+    PAID --> CANCELLED
+    APPROVED --> SHIPPED
+    APPROVED --> CANCELLED
+    SHIPPED --> DELIVERED
 ```
 
-`DELIVERED` and `CANCELLED` are final. Anything else gives 409. Cancelling, by the customer or an admin, locks the order row first and then returns the stock, so a double cancel can't return it twice.
+Anything else gives 409. `PAID` and `EXPIRED` can't be set by hand. Cancelling and expiring lock the order row first and then returns the stock, so stock can't be returned twice.
+
+## Payments
+
+The provider is a mock. It reports payments to `/api/webhooks/payments`:
+
+1. Check the HMAC signature and its timestamp.
+2. Lock the order that has the payment reference.
+3. If the event id is already in `payment_events`, answer with success and stop.
+4. Store the event, check the amount and mark the order `PAID`.
+
+A job looks for unpaid orders every 30 seconds and expires each in its own transaction. Money for an order that has ended is marked `REFUND_DUE`; paying it back is manual.
 
 ## Errors
 

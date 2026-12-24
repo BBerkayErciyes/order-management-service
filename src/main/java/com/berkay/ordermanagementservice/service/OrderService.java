@@ -11,6 +11,7 @@ import com.berkay.ordermanagementservice.entity.OrderItem;
 import com.berkay.ordermanagementservice.entity.Product;
 import com.berkay.ordermanagementservice.enums.OrderStatus;
 import com.berkay.ordermanagementservice.exception.IdempotencyKeyReusedException;
+import com.berkay.ordermanagementservice.exception.InvalidOrderStatusException;
 import com.berkay.ordermanagementservice.exception.NotFoundException;
 import com.berkay.ordermanagementservice.repository.CustomerRepository;
 import com.berkay.ordermanagementservice.repository.OrderRepository;
@@ -19,6 +20,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.Clock;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -35,9 +37,14 @@ public class OrderService
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
     private final CustomerRepository customerRepository;
+    private final MockPaymentProvider paymentProvider;
+    private final Clock clock;
 
-    public OrderService(OrderRepository orderRepository, ProductRepository productRepository, CustomerRepository customerRepository)
+    public OrderService(OrderRepository orderRepository, ProductRepository productRepository, CustomerRepository customerRepository,
+                        MockPaymentProvider paymentProvider, Clock clock)
     {
+        this.paymentProvider = paymentProvider;
+        this.clock = clock;
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
         this.customerRepository = customerRepository;
@@ -64,7 +71,7 @@ public class OrderService
         }
 
         Map<Long, Product> products = lockProducts(quantities.keySet());
-        Order order = new Order(customer, idempotencyKey);
+        Order order = new Order(customer, idempotencyKey, paymentProvider.createPayment());
         quantities.forEach((productId, quantity) ->
         {
             Product product = products.get(productId);
@@ -119,8 +126,23 @@ public class OrderService
     @Transactional
     public OrderResponse updateOrderStatus(Long id, OrderStatus status, String adminEmail)
     {
+        if (!status.canBeSetByAdmin())
+        {
+            throw new InvalidOrderStatusException("Status " + status + " can't be set by hand.");
+        }
         Customer admin = customerRepository.findByEmail(adminEmail).orElseThrow(() -> new NotFoundException("Customer not found."));
         return changeStatus(lockOrder(id), status, Actor.admin(admin));
+    }
+
+    /** Does nothing if the order was paid or cancelled in the meantime. */
+    @Transactional
+    public void expireOrder(Long id)
+    {
+        Order order = lockOrder(id);
+        if (order.getStatus() == OrderStatus.NEW && order.getPayment().getDueAt().isBefore(clock.instant()))
+        {
+            changeStatus(order, OrderStatus.EXPIRED, Actor.SYSTEM);
+        }
     }
 
     private static OrderResponse repeat(Order existing, Map<Long, Integer> quantities)
@@ -135,7 +157,7 @@ public class OrderService
     private OrderResponse changeStatus(Order order, OrderStatus status, Actor actor)
     {
         order.changeStatus(status, actor);
-        if (status == OrderStatus.CANCELLED)
+        if (status.returnsStock())
         {
             returnStock(order);
         }

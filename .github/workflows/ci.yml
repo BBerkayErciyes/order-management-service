@@ -40,6 +40,7 @@ jobs:
           {
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
             echo "JWT_SECRET=$(openssl rand -base64 32)"
+            echo "PAYMENT_WEBHOOK_SECRET=$(openssl rand -hex 32)"
             echo "SPRING_PROFILES_ACTIVE=dev"
           } > .env
           docker compose up -d --build --wait
