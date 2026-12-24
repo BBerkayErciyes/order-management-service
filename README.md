@@ -6,86 +6,109 @@ A REST API for a small shop: customers register and log in, browse products, and
 
 - Java 17
 - Spring Boot 4.0.0 (Web MVC, Data JPA, Security, Validation)
-- PostgreSQL
-- jjwt 0.11.5
-- Lombok
-- Maven (wrapper included)
+- PostgreSQL 17, Flyway
+- jjwt, springdoc-openapi, Lombok
+- JUnit, Mockito, Testcontainers
+- Docker, GitHub Actions
 
-## How to run
-
-You need JDK 17 or newer and a running PostgreSQL server.
-
-Clone the repo:
+## Run with Docker
 
 ```bash
 git clone https://github.com/BBerkayErciyes/order-management-service.git
 cd order-management-service
+cp .env.example .env
 ```
 
-Create the database:
+Fill in `POSTGRES_PASSWORD` and `JWT_SECRET` in `.env`. The secret is Base64 and at least 32 bytes; `openssl rand -base64 32` prints one. Then:
 
-```sql
-CREATE DATABASE ecommerce_db;
+```bash
+docker compose up --build
 ```
 
-Set your database credentials. `src/main/resources/application.properties` only has placeholders, so either edit it or set environment variables, which override it:
+The API is at `http://localhost:8080` and Swagger UI at `http://localhost:8080/swagger-ui.html`. `docker compose down -v` stops everything and deletes the database.
+
+## Run without Docker
+
+You need JDK 17 or newer and a PostgreSQL server with an empty database called `ecommerce_db`.
 
 ```bash
 export SPRING_DATASOURCE_USERNAME=your_user
 export SPRING_DATASOURCE_PASSWORD=your_password
+export JWT_SECRET=$(openssl rand -base64 32)
+export SPRING_PROFILES_ACTIVE=dev
+./mvnw spring-boot:run
 ```
 
-In PowerShell:
+In PowerShell, set them with `$env:NAME = "value"` and run `.\mvnw.cmd spring-boot:run`. Tokens stop working when `JWT_SECRET` changes, so keep the same value between restarts.
 
-```powershell
-$env:SPRING_DATASOURCE_USERNAME = "your_user"
-$env:SPRING_DATASOURCE_PASSWORD = "your_password"
-```
+The default URL is `jdbc:postgresql://localhost:5432/ecommerce_db`; override it with `SPRING_DATASOURCE_URL`. Flyway creates the tables. A database made by an older version of this project has to be dropped and recreated first.
 
-The default URL is `jdbc:postgresql://localhost:5432/ecommerce_db`. Set `SPRING_DATASOURCE_URL` if yours is different.
-
-Start the app:
+## Tests
 
 ```bash
-sh mvnw spring-boot:run        # Linux/macOS
-.\mvnw.cmd spring-boot:run     # Windows
+./mvnw test                                   # everything, needs Docker
+./mvnw test -DexcludedGroups=integration      # unit tests only
 ```
 
-It listens on `http://localhost:8080`. Hibernate creates the tables on startup.
-
-To run the tests, use `sh mvnw test` or `.\mvnw.cmd test`. The only test loads the application context, so it needs the same database and credentials.
+The integration tests start PostgreSQL in Testcontainers. They include concurrent orders and cancels.
 
 ## Endpoints
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
-| POST | `/api/auth/register` | Public | Create a `USER` account. Body: `firstName`, `lastName`, `email`, `password`, `phone` |
-| POST | `/api/auth/login` | Public | Body: `email`, `password`. Returns the token as plain text |
+| POST | `/api/auth/register` | Public | Create a user account. Body: `firstName`, `lastName`, `email`, `password`, `phone` (optional) |
+| POST | `/api/auth/login` | Public | Body: `email`, `password`. Returns `accessToken` |
 | GET | `/api/products` | Logged in | List products |
 | GET | `/api/products/{id}` | Logged in | Get one product |
 | GET | `/api/products/search?name=` | Logged in | Search by name, case-insensitive |
 | POST | `/api/products` | Admin | Create a product. Body: `name`, `price`, `stockQuantity` |
 | PUT | `/api/products/{id}` | Admin | Update a product. Same body as create |
-| DELETE | `/api/products/{id}` | Admin | Delete a product |
+| DELETE | `/api/products/{id}` | Admin | Take a product off sale. Old orders keep it |
 | GET | `/api/customers/me` | Logged in | Get your profile |
 | PUT | `/api/customers/me` | Logged in | Update `firstName`, `lastName` or `phone` |
-| POST | `/api/orders` | Logged in | Place an order and reduce stock. Body: `customerId`, `productId`, `quantity` |
+| POST | `/api/orders` | Logged in | Place an order |
 | GET | `/api/orders` | Logged in | List your orders |
 | GET | `/api/orders/{id}` | Logged in | Get one of your orders |
-| PUT | `/api/orders/{id}/cancel` | Logged in | Cancel your order, unless it is shipped or delivered |
-| PATCH | `/api/orders/{id}/status?status=` | Admin | Set the status: `NEW`, `APPROVED`, `SHIPPED`, `DELIVERED` or `CANCELLED` |
+| PUT | `/api/orders/{id}/cancel` | Logged in | Cancel your order before it ships. Returns the stock |
+| PATCH | `/api/orders/{id}/status?status=` | Admin | Move an order to its next status |
 | GET | `/api/orders/admin/all` | Admin | List all orders |
 
-Send the token in the `Authorization: Bearer <token>` header. Tokens expire after 10 hours.
+Send the token as `Authorization: Bearer <token>`. It expires after 10 hours.
+
+Lists take `page` (from 0) and `size` (default 20, max 100).
+
+An order can hold several products:
+
+```json
+{"items": [{"productId": 1, "quantity": 1}, {"productId": 2, "quantity": 3}]}
+```
+
+If any product is missing or short on stock, nothing is ordered. An order goes `NEW`, `APPROVED`, `SHIPPED`, `DELIVERED`, and can be `CANCELLED` until it ships.
+
+Errors are RFC 7807 problem details:
+
+```json
+{"title": "Insufficient stock", "status": 409, "detail": "Product 2 has 1 in stock, 3 requested.", "instance": "/api/orders"}
+```
 
 ## Demo accounts
 
-These are created on startup if the customers table is empty. Two sample products are added if the products table is empty.
+Only created in the `dev` profile, when the customers table is empty. The profile also adds two sample products.
 
 | Role | Email | Password |
 | --- | --- | --- |
 | User | `customer@test.com` | `123456` |
 | Admin | `admin@test.com` | `admin123` |
+
+Without the `dev` profile there is no admin. Register an account and promote it in the database:
+
+```sql
+UPDATE customers SET role = 'ROLE_ADMIN' WHERE email = 'you@example.com';
+```
+
+## Design notes
+
+[docs/architecture.md](docs/architecture.md) describes how it fits together. The trade-offs are in [docs/adr](docs/adr).
 
 ## License
 

@@ -25,7 +25,7 @@ One Spring Boot application and one PostgreSQL database. There is no message bro
 
 ## Data model
 
-- `customers`: unique email, BCrypt hash, role (`USER` or `ADMIN`).
+- `customers`: unique email, BCrypt hash, role (`ROLE_USER` or `ROLE_ADMIN`).
 - `products`: price, stock (`CHECK >= 0`), `active` flag. Deleting a product clears the flag, so old orders stay intact.
 - `orders`: customer, date, status, total.
 - `order_items`: product, quantity, and the name and price at the time of the order.
@@ -38,8 +38,8 @@ In one transaction:
 
 1. Merge duplicate products in the request.
 2. Lock the product rows with `SELECT ... FOR UPDATE`, ordered by id.
-3. Check that every product exists and has enough stock.
-4. Reduce stock and insert the order with its items.
+3. For each product, check that it exists and has enough stock, and reduce the stock.
+4. Insert the order with its items.
 
 Any failure rolls back everything. Locking in id order keeps two orders for the same products from deadlocking.
 
@@ -61,14 +61,4 @@ All errors are RFC 7807 problem details (`application/problem+json`): 400 for ba
 
 - Unit tests for the status rules, JWT handling and order logic.
 - Integration tests over HTTP against PostgreSQL in Testcontainers, including concurrent orders and cancels.
-- GitHub Actions runs both, then builds the image and starts it with docker compose.
-
-## Order of work
-
-1. Flyway schema and Testcontainers setup
-2. Security
-3. Problem details, validation and DTOs
-4. Orders: locking, multiple items, status rules, stock restore
-5. Pagination and OpenAPI
-6. Docker and CI
-7. README and decision records in `docs/adr/`
+- GitHub Actions runs both, builds the image, starts it with docker compose and places an order.
