@@ -1,6 +1,7 @@
 package com.berkay.ordermanagementservice;
 
 import java.net.URI;
+import java.util.List;
 import com.berkay.ordermanagementservice.util.DataSeeder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -163,5 +164,14 @@ class SecurityTest extends IntegrationTest
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().exists("Retry-After"))
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void docsAreOffOutsideTheDevProfile() throws Exception
+    {
+        for (String path : List.of("/v3/api-docs", "/swagger-ui.html", "/swagger-ui/index.html"))
+        {
+            mvc.perform(get(path)).andExpect(status().isNotFound());
+        }
     }
 }
