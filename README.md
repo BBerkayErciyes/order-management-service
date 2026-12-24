@@ -1,5 +1,7 @@
 # Order Management Service
 
+[![CI](https://github.com/BBerkayErciyes/order-management-service/actions/workflows/ci.yml/badge.svg)](https://github.com/BBerkayErciyes/order-management-service/actions/workflows/ci.yml)
+
 A REST API for a small shop: customers register and log in, browse products, and place or cancel orders. Admins manage products and set order statuses. Authentication uses JWTs, with two roles, `USER` and `ADMIN`.
 
 ## Stack
@@ -10,6 +12,65 @@ A REST API for a small shop: customers register and log in, browse products, and
 - jjwt, springdoc-openapi, Lombok
 - JUnit, Mockito, Testcontainers
 - Docker, GitHub Actions
+
+## How it works
+
+```mermaid
+flowchart LR
+    client[Client] -->|HTTP + JWT| filters[Request id and JWT filters]
+    subgraph app[Spring Boot application]
+        filters --> controllers[Controllers]
+        controllers --> services[Services]
+        services --> repositories[Repositories]
+        errors[Exception handler]
+    end
+    repositories --> db[(PostgreSQL)]
+    filters -.->|error| errors
+    controllers -.->|error| errors
+    errors -.->|problem details| client
+```
+
+Placing an order is one database transaction:
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as OrderService
+    participant D as PostgreSQL
+    C->>A: POST /api/orders (Idempotency-Key)
+    A->>D: BEGIN
+    opt key sent
+        A->>D: lock customer, look up key
+    end
+    alt key already used for the same items
+        A-->>C: 201 with the existing order
+    else product missing or short on stock
+        A->>D: lock products in id order
+        A->>D: ROLLBACK
+        A-->>C: 404 or 409
+    else enough stock
+        A->>D: lock products in id order
+        A->>D: insert order and items, reduce stock
+        A->>D: COMMIT
+        A-->>C: 201 with the new order
+    end
+```
+
+An order moves through these statuses:
+
+```mermaid
+stateDiagram-v2
+    [*] --> NEW
+    NEW --> APPROVED
+    APPROVED --> SHIPPED
+    SHIPPED --> DELIVERED
+    NEW --> CANCELLED: stock returned
+    APPROVED --> CANCELLED: stock returned
+    DELIVERED --> [*]
+    CANCELLED --> [*]
+```
+
+More detail is in [docs/architecture.md](docs/architecture.md). The trade-offs are in [docs/adr](docs/adr).
 
 ## Run with Docker
 
@@ -25,7 +86,7 @@ Fill in `POSTGRES_PASSWORD` and `JWT_SECRET` in `.env`. The secret is Base64 and
 docker compose up --build
 ```
 
-The API is at `http://localhost:8080` and Swagger UI at `http://localhost:8080/swagger-ui.html`. `docker compose down -v` stops everything and deletes the database.
+The API is at `http://localhost:8080` and Swagger UI at `http://localhost:8080/swagger-ui.html`. Swagger UI is only on in the `dev` profile, which `.env.example` sets. `docker compose down -v` stops everything and deletes the database.
 
 ## Run without Docker
 
@@ -50,14 +111,16 @@ The default URL is `jdbc:postgresql://localhost:5432/ecommerce_db`; override it 
 ./mvnw test -DexcludedGroups=integration      # unit tests only
 ```
 
-The integration tests start PostgreSQL in Testcontainers. They include concurrent orders and cancels.
+The integration tests start PostgreSQL in Testcontainers. They include concurrent orders, cancels, retries and token refreshes.
 
 ## Endpoints
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
 | POST | `/api/auth/register` | Public | Create a user account. Body: `firstName`, `lastName`, `email`, `password`, `phone` (optional) |
-| POST | `/api/auth/login` | Public | Body: `email`, `password`. Returns `accessToken` |
+| POST | `/api/auth/login` | Public | Body: `email`, `password`. Returns `accessToken` and `refreshToken` |
+| POST | `/api/auth/refresh` | Public | Body: `refreshToken`. Returns new tokens |
+| POST | `/api/auth/logout` | Public | Body: `refreshToken`. Ends that login |
 | GET | `/api/products` | Logged in | List products |
 | GET | `/api/products/{id}` | Logged in | Get one product |
 | GET | `/api/products/search?name=` | Logged in | Search by name, case-insensitive |
@@ -72,8 +135,11 @@ The integration tests start PostgreSQL in Testcontainers. They include concurren
 | PUT | `/api/orders/{id}/cancel` | Logged in | Cancel your order before it ships. Returns the stock |
 | PATCH | `/api/orders/{id}/status?status=` | Admin | Move an order to its next status |
 | GET | `/api/orders/admin/all` | Admin | List all orders |
+| GET | `/actuator/health` | Public | Health. Also `/liveness` and `/readiness` below it |
 
-Send the token as `Authorization: Bearer <token>`. It expires after 10 hours.
+Send the access token as `Authorization: Bearer <token>`. It expires after 15 minutes; use the refresh token to get a new one. Each refresh token works once, and using an old one ends the login. After 7 days you have to log in again.
+
+After 5 failed logins for one email from the same address, login returns 429 for up to 15 minutes.
 
 Lists take `page` (from 0) and `size` (default 20, max 100).
 
@@ -83,13 +149,17 @@ An order can hold several products:
 {"items": [{"productId": 1, "quantity": 1}, {"productId": 2, "quantity": 3}]}
 ```
 
-If any product is missing or short on stock, nothing is ordered. An order goes `NEW`, `APPROVED`, `SHIPPED`, `DELIVERED`, and can be `CANCELLED` until it ships.
+If any product is missing or short on stock, nothing is ordered.
+
+To retry safely, send an `Idempotency-Key` header with a unique value per order. Repeating the request returns the first order instead of creating another. The same key with different items gives 422.
 
 Errors are RFC 7807 problem details:
 
 ```json
 {"title": "Insufficient stock", "status": 409, "detail": "Product 2 has 1 in stock, 3 requested.", "instance": "/api/orders"}
 ```
+
+Every response has an `X-Request-Id` header, and the same id is on the log lines for that request. You can send your own.
 
 ## Demo accounts
 
@@ -105,10 +175,6 @@ Without the `dev` profile there is no admin. Register an account and promote it 
 ```sql
 UPDATE customers SET role = 'ROLE_ADMIN' WHERE email = 'you@example.com';
 ```
-
-## Design notes
-
-[docs/architecture.md](docs/architecture.md) describes how it fits together. The trade-offs are in [docs/adr](docs/adr).
 
 ## License
 

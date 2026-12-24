@@ -12,22 +12,25 @@ One Spring Boot application and one PostgreSQL database. There is no message bro
 | `entity`, `enums` | Tables and the order status rules. |
 | `dto` | Request and response records. Entities never leave the service layer. |
 | `exception` | Business exceptions and the handler that turns errors into problem details. |
-| `config` | Security, JWT filter, OpenAPI. |
+| `config` | Security, JWT and request id filters, OpenAPI. |
 
 ## Security
 
-- Login returns a signed JWT (HS256). The key comes from `JWT_SECRET`; the app does not start without it.
+- Login returns a signed JWT (HS256, 15 minutes) and a refresh token (7 days). The key comes from `JWT_SECRET`; the app does not start without it.
 - The filter reads the token, loads the customer and sets the role. A bad or expired token counts as no token.
+- A refresh token works once. Using an old one ends the login, and so does logout.
+- Failed logins are limited per email and address, and per address.
 - The customer for an order is always the logged-in one. The request has no customer id.
 - Missing or bad credentials give 401, a missing role gives 403.
 - Someone else's order gives 404, so ids can't be probed.
-- Demo accounts and products exist only in the `dev` profile.
+- Demo accounts, demo products and Swagger UI exist only in the `dev` profile.
 
 ## Data model
 
 - `customers`: unique email, BCrypt hash, role (`ROLE_USER` or `ROLE_ADMIN`).
+- `login_sessions`: one row per login, with a hash of the current refresh token.
 - `products`: price, stock (`CHECK >= 0`), `active` flag. Deleting a product clears the flag, so old orders stay intact.
-- `orders`: customer, date, status, total.
+- `orders`: customer, date, status, total, optional idempotency key (unique per customer).
 - `order_items`: product, quantity, and the name and price at the time of the order.
 
 Flyway owns the schema. Hibernate only validates it.
@@ -37,9 +40,10 @@ Flyway owns the schema. Hibernate only validates it.
 In one transaction:
 
 1. Merge duplicate products in the request.
-2. Lock the product rows with `SELECT ... FOR UPDATE`, ordered by id.
-3. For each product, check that it exists and has enough stock, and reduce the stock.
-4. Insert the order with its items.
+2. If there is an `Idempotency-Key`, lock the customer row and look for an order with that key. If it has the same items, return it and stop.
+3. Lock the product rows with `SELECT ... FOR UPDATE`, ordered by id.
+4. For each product, check that it exists and has enough stock, and reduce the stock.
+5. Insert the order with its items.
 
 Any failure rolls back everything. Locking in id order keeps two orders for the same products from deadlocking.
 
@@ -55,10 +59,14 @@ NEW ------> APPROVED ------> SHIPPED ------> DELIVERED
 
 ## Errors
 
-All errors are RFC 7807 problem details (`application/problem+json`): 400 for bad input, 401, 403, 404, 409 for conflicts such as insufficient stock, and 500 without internal details.
+All errors are RFC 7807 problem details (`application/problem+json`): 400 for bad input, 401, 403, 404, 409 for conflicts such as insufficient stock, 422 for a reused idempotency key, 429 for too many logins, and 500 without internal details.
+
+## Operations
+
+`/actuator/health/liveness` and `/actuator/health/readiness` are public and show only the status. Readiness includes the database. Docker compose uses it as the health check. Each request has an id in the `X-Request-Id` header and in its log lines.
 
 ## Tests
 
 - Unit tests for the status rules, JWT handling and order logic.
-- Integration tests over HTTP against PostgreSQL in Testcontainers, including concurrent orders and cancels.
+- Integration tests over HTTP against PostgreSQL in Testcontainers, including concurrent orders, cancels, retries and token refreshes.
 - GitHub Actions runs both, builds the image, starts it with docker compose and places an order.
