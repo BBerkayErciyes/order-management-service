@@ -6,7 +6,7 @@
 - Dependabot opens weekly pull requests for Maven, GitHub Actions and Docker images. Minor and patch updates of Maven come as one.
 - Trivy scans the built image, which covers the Java libraries and the operating system packages. CI fails on high or critical vulnerabilities that have a fix. It also runs every Monday, because new ones are found without any commit.
 
-The first scan found 11 fixable high findings in the Ubuntu based runtime image and none in the Java libraries. The runtime image is now based on Alpine, which contains far fewer packages.
+The first scan found 11 fixable high findings in the Ubuntu based runtime image and none in the Java libraries. The runtime image is now plain Alpine with its OpenJDK 17 package. It contains far fewer packages, and unlike the Alpine variant of Temurin 17 it also exists for ARM.
 
 **Why:** The image is what runs, so scanning it finds more than scanning `pom.xml`. Trivy runs from its container image, pinned by digest, because a tag can be moved to other content.
 

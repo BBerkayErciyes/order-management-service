@@ -7,6 +7,7 @@ Measured on 25 December 2026. These are results from one laptop, not a capacity 
 - AMD Ryzen 7 6800H, 16 GB RAM, Windows 11. Docker Desktop with 16 CPU threads and 7.4 GB of memory.
 - App, PostgreSQL, Redis and k6 all ran on this machine and competed for the same CPU.
 - Default settings of the compose file: one app instance, 10 database connections, no limits. Prometheus and Grafana were stopped.
+- The runtime image was still based on Ubuntu with Temurin 17. It has since changed to Alpine with OpenJDK 17, and the test was not repeated.
 - 20,000 products. 50 virtual users sent requests without a pause, 15 seconds per scenario after a 10 second warm-up.
 - The whole script ran three times in a row. The runs are listed one by one because they differ.
 
