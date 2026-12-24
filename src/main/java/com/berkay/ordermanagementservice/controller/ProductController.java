@@ -1,18 +1,22 @@
 package com.berkay.ordermanagementservice.controller;
 
+import com.berkay.ordermanagementservice.dto.PageResponse;
 import com.berkay.ordermanagementservice.dto.ProductRequest;
-import com.berkay.ordermanagementservice.entity.Product;
+import com.berkay.ordermanagementservice.dto.ProductResponse;
 import com.berkay.ordermanagementservice.service.ProductService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import java.net.URI;
 
 @RestController
 @RequestMapping("/api/products")
 public class ProductController
 {
-
     private final ProductService productService;
 
     public ProductController(ProductService productService)
@@ -22,41 +26,45 @@ public class ProductController
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Product> createProduct(@Valid @RequestBody ProductRequest request)
+    public ResponseEntity<ProductResponse> createProduct(@Valid @RequestBody ProductRequest request)
     {
-        return ResponseEntity.ok(productService.createProduct(request));
+        ProductResponse product = productService.createProduct(request);
+        return ResponseEntity.created(URI.create("/api/products/" + product.id())).body(product);
     }
 
     @GetMapping
-    public ResponseEntity<java.util.List<Product>> getAllProducts()
+    public PageResponse<ProductResponse> getProducts(@RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
+                                                     @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size)
     {
-        return ResponseEntity.ok(productService.getAllProducts());
+        return productService.getProducts(page, size);
+    }
+
+    @GetMapping("/search")
+    public PageResponse<ProductResponse> searchProducts(@RequestParam String name,
+                                                        @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
+                                                        @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size)
+    {
+        return productService.searchProducts(name, page, size);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Product> getProduct(@PathVariable Long id)
+    public ProductResponse getProduct(@PathVariable Long id)
     {
-        return ResponseEntity.ok(productService.getProductById(id));
+        return productService.getProduct(id);
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Product> updateProduct(@PathVariable Long id, @Valid @RequestBody ProductRequest request)
+    public ProductResponse updateProduct(@PathVariable Long id, @Valid @RequestBody ProductRequest request)
     {
-        return ResponseEntity.ok(productService.updateProduct(id, request));
+        return productService.updateProduct(id, request);
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void> deleteProduct(@PathVariable Long id)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteProduct(@PathVariable Long id)
     {
         productService.deleteProduct(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    @GetMapping("/search")
-    public ResponseEntity<java.util.List<Product>> searchProducts(@RequestParam String name)
-    {
-        return ResponseEntity.ok(productService.searchProducts(name));
     }
 }

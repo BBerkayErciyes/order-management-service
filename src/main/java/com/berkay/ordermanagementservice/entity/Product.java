@@ -1,61 +1,40 @@
 package com.berkay.ordermanagementservice.entity;
 
+import com.berkay.ordermanagementservice.exception.InsufficientStockException;
 import jakarta.persistence.*;
 import lombok.*;
 import java.math.BigDecimal;
 
-
 @Entity
 @Table(name="products")
+@Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class Product
 {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id;
+    private Long id;
     private String name;
+
+    @Column(precision = 19, scale = 2)
     private BigDecimal price;
     private int stockQuantity;
 
-    public long getId()
+    /** False once deleted. The row stays because old orders refer to it. */
+    private boolean active = true;
+
+    public void removeStock(int quantity)
     {
-        return id;
+        if (quantity > stockQuantity)
+        {
+            throw new InsufficientStockException("Product " + id + " has " + stockQuantity + " in stock, " + quantity + " requested.");
+        }
+        stockQuantity -= quantity;
     }
 
-    public void setId(long id)
+    public void addStock(int quantity)
     {
-        this.id = id;
-    }
-
-    public String getName()
-    {
-        return name;
-    }
-
-    public void setName(String name)
-    {
-        this.name = name;
-    }
-
-    public BigDecimal getPrice()
-    {
-        return price;
-    }
-
-    public void setPrice(BigDecimal price)
-    {
-        this.price = price;
-    }
-
-    public int getStockQuantity()
-    {
-        return stockQuantity;
-    }
-
-    public void setStockQuantity(int stockQuantity)
-    {
-        this.stockQuantity = stockQuantity;
+        stockQuantity = Math.addExact(stockQuantity, quantity);
     }
 }

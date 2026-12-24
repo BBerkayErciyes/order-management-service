@@ -1,14 +1,21 @@
 package com.berkay.ordermanagementservice.service;
 
+import com.berkay.ordermanagementservice.dto.PageResponse;
 import com.berkay.ordermanagementservice.dto.ProductRequest;
+import com.berkay.ordermanagementservice.dto.ProductResponse;
 import com.berkay.ordermanagementservice.entity.Product;
-import com.berkay.ordermanagementservice.repository.ProductRepository;
 import com.berkay.ordermanagementservice.exception.NotFoundException;
+import com.berkay.ordermanagementservice.repository.ProductRepository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 
 @Service
 public class ProductService
 {
+    private static final Sort BY_ID = Sort.by("id");
 
     private final ProductRepository productRepository;
 
@@ -17,42 +24,65 @@ public class ProductService
         this.productRepository = productRepository;
     }
 
-    public java.util.List<Product> getAllProducts()
+    @Transactional(readOnly = true)
+    public PageResponse<ProductResponse> getProducts(int page, int size)
     {
-        return productRepository.findAll();
+        return PageResponse.from(productRepository.findByActiveTrue(PageRequest.of(page, size, BY_ID)).map(ProductResponse::from));
     }
 
-    public Product createProduct(ProductRequest request)
+    @Transactional(readOnly = true)
+    public PageResponse<ProductResponse> searchProducts(String name, int page, int size)
+    {
+        return PageResponse.from(productRepository
+                .findByActiveTrueAndNameContainingIgnoreCase(name, PageRequest.of(page, size, BY_ID)).map(ProductResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse getProduct(Long id)
+    {
+        return ProductResponse.from(productRepository.findByIdAndActiveTrue(id).orElseThrow(() -> notFound(id)));
+    }
+
+    @Transactional
+    public ProductResponse createProduct(ProductRequest request)
     {
         Product product = new Product();
-        product.setName(request.getName());
-        product.setPrice(request.getPrice());
-        product.setStockQuantity(request.getStockQuantity());
-        return productRepository.save(product);
+        apply(request, product);
+        return ProductResponse.from(productRepository.save(product));
     }
 
-    public Product getProductById(Long id)
+    @Transactional
+    public ProductResponse updateProduct(Long id, ProductRequest request)
     {
-        return productRepository.findById(id).orElseThrow(() -> new NotFoundException("Product " + id + " not found."));
+        Product product = lockActive(id);
+        apply(request, product);
+        return ProductResponse.from(product);
     }
 
-    public Product updateProduct(Long id, ProductRequest request)
-    {
-        Product product = getProductById(id);
-        product.setName(request.getName());
-        product.setPrice(request.getPrice());
-        product.setStockQuantity(request.getStockQuantity());
-        return productRepository.save(product);
-    }
-
+    @Transactional
     public void deleteProduct(Long id)
     {
-        Product product = getProductById(id);
-        productRepository.delete(product);
+        lockActive(id).setActive(false);
     }
 
-    public java.util.List<Product> searchProducts(String keyword)
+    /** Takes the same row lock as ordering, so an edit can't overwrite a stock change made by an order in progress. */
+    private Product lockActive(Long id)
     {
-        return productRepository.findByNameContainingIgnoreCase(keyword);
+        return productRepository.findAllByIdForUpdate(List.of(id)).stream()
+                .filter(Product::isActive)
+                .findFirst()
+                .orElseThrow(() -> notFound(id));
+    }
+
+    private static void apply(ProductRequest request, Product product)
+    {
+        product.setName(request.name());
+        product.setPrice(request.price());
+        product.setStockQuantity(request.stockQuantity());
+    }
+
+    private static NotFoundException notFound(Long id)
+    {
+        return new NotFoundException("Product " + id + " not found.");
     }
 }
