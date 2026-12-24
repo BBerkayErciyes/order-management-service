@@ -9,6 +9,7 @@ import com.berkay.ordermanagementservice.exception.EmailAlreadyUsedException;
 import com.berkay.ordermanagementservice.exception.InvalidRequestException;
 import com.berkay.ordermanagementservice.repository.CustomerRepository;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,15 +26,17 @@ public class AuthService
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final LoginRateLimiter rateLimiter;
+    private final AppMetrics metrics;
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public AuthService(AuthenticationManager authenticationManager, JwtService jwtService, RefreshTokenService refreshTokenService, LoginRateLimiter rateLimiter, CustomerRepository customerRepository, PasswordEncoder passwordEncoder)
+    public AuthService(AuthenticationManager authenticationManager, JwtService jwtService, RefreshTokenService refreshTokenService, LoginRateLimiter rateLimiter, AppMetrics metrics, CustomerRepository customerRepository, PasswordEncoder passwordEncoder)
     {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.rateLimiter = rateLimiter;
+        this.metrics = metrics;
         this.customerRepository = customerRepository;
         this.passwordEncoder = passwordEncoder;
     }
@@ -42,9 +45,18 @@ public class AuthService
     {
         String email = normalizeEmail(request.email());
         rateLimiter.beforeLogin(email, address);
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(email, request.password()));
+        Authentication authentication;
+        try
+        {
+            authentication = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, request.password()));
+        }
+        catch (BadCredentialsException e)
+        {
+            metrics.login(AppMetrics.Login.FAILED);
+            throw e;
+        }
         rateLimiter.loginSucceeded(email, address);
+        metrics.login(AppMetrics.Login.SUCCESS);
         return tokens(authentication.getName(), refreshTokenService.startSession(authentication.getName()));
     }
 

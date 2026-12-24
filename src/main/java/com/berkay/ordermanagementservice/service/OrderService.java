@@ -10,6 +10,7 @@ import com.berkay.ordermanagementservice.entity.Order;
 import com.berkay.ordermanagementservice.entity.OrderItem;
 import com.berkay.ordermanagementservice.entity.Product;
 import com.berkay.ordermanagementservice.enums.OrderStatus;
+import com.berkay.ordermanagementservice.enums.PaymentStatus;
 import com.berkay.ordermanagementservice.exception.IdempotencyKeyReusedException;
 import com.berkay.ordermanagementservice.exception.InvalidOrderStatusException;
 import com.berkay.ordermanagementservice.exception.NotFoundException;
@@ -39,11 +40,13 @@ public class OrderService
     private final CustomerRepository customerRepository;
     private final MockPaymentProvider paymentProvider;
     private final ProductCache productCache;
+    private final AppMetrics metrics;
     private final Clock clock;
 
     public OrderService(OrderRepository orderRepository, ProductRepository productRepository, CustomerRepository customerRepository,
-                        MockPaymentProvider paymentProvider, ProductCache productCache, Clock clock)
+                        MockPaymentProvider paymentProvider, ProductCache productCache, AppMetrics metrics, Clock clock)
     {
+        this.metrics = metrics;
         this.productCache = productCache;
         this.paymentProvider = paymentProvider;
         this.clock = clock;
@@ -84,6 +87,7 @@ public class OrderService
             product.removeStock(quantity);
             order.addItem(product, quantity);
         });
+        metrics.orderChangedTo(order.getStatus());
         return OrderResponse.from(orderRepository.save(order));
     }
 
@@ -159,6 +163,11 @@ public class OrderService
     private OrderResponse changeStatus(Order order, OrderStatus status, Actor actor)
     {
         order.changeStatus(status, actor);
+        metrics.orderChangedTo(status);
+        if (order.getPayment() != null && order.getPayment().getStatus() == PaymentStatus.REFUND_DUE)
+        {
+            metrics.refundDue();
+        }
         if (status.returnsStock())
         {
             returnStock(order);

@@ -3,7 +3,7 @@
 set -eu
 BASE_URL="${1:-http://localhost:8080}"
 
-curl -fsS -o /dev/null --retry 30 --retry-delay 2 --retry-all-errors "$BASE_URL/actuator/health/readiness"
+curl -fsS -o /dev/null --retry 30 --retry-delay 2 --retry-all-errors "$BASE_URL/readyz"
 
 token=$(curl -fsS "$BASE_URL/api/auth/login" -H 'Content-Type: application/json' \
   -d '{"email":"customer@test.com","password":"123456"}' | sed 's/.*"accessToken":"\([^"]*\)".*/\1/')

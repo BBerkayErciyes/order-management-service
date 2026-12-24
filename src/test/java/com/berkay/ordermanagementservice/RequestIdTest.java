@@ -13,29 +13,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @ExtendWith(OutputCaptureExtension.class)
-class OperationsTest extends IntegrationTest
+class RequestIdTest extends IntegrationTest
 {
     private static final String UUID_PATTERN = "[0-9a-f-]{36}";
-
-    @Test
-    void healthIsPublicButShowsNoDetails() throws Exception
-    {
-        for (String path : new String[] {"/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"})
-        {
-            mvc.perform(get(path))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.status").value("UP"))
-                    .andExpect(jsonPath("$.components").doesNotExist());
-        }
-    }
-
-    @Test
-    void otherActuatorEndpointsAreNotExposed() throws Exception
-    {
-        createCustomer(ADMIN, "ROLE_ADMIN");
-        mvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/actuator/env").with(as(ADMIN))).andExpect(status().isNotFound());
-    }
 
     @Test
     void everyResponseHasARequestId() throws Exception

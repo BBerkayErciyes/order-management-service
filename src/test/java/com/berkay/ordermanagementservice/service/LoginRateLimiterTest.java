@@ -1,6 +1,7 @@
 package com.berkay.ordermanagementservice.service;
 
 import com.berkay.ordermanagementservice.exception.TooManyLoginAttemptsException;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import java.time.Clock;
@@ -19,7 +20,7 @@ class LoginRateLimiterTest
 
     private final Clock clock = mock(Clock.class);
     private final LoginAttemptStore store = new InMemoryLoginAttemptStore(clock);
-    private final LoginRateLimiter limiter = new LoginRateLimiter(3, 5, Duration.ofMinutes(15), store, store);
+    private final LoginRateLimiter limiter = new LoginRateLimiter(3, 5, Duration.ofMinutes(15), store, store, new AppMetrics(new SimpleMeterRegistry()));
 
     @BeforeEach
     void setUp()

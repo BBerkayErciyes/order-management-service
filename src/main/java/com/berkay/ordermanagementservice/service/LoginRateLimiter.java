@@ -21,13 +21,15 @@ public class LoginRateLimiter
     private final Duration period;
     private final LoginAttemptStore shared;
     private final LoginAttemptStore fallback;
+    private final AppMetrics metrics;
 
     LoginRateLimiter(@Value("${app.login-limit.per-account}") int maxPerAccount,
                      @Value("${app.login-limit.per-address}") int maxPerAddress,
                      @Value("${app.login-limit.period}") Duration period,
                      @Qualifier("redisLoginAttemptStore") LoginAttemptStore shared,
-                     @Qualifier("inMemoryLoginAttemptStore") LoginAttemptStore fallback)
+                     @Qualifier("inMemoryLoginAttemptStore") LoginAttemptStore fallback, AppMetrics metrics)
     {
+        this.metrics = metrics;
         this.maxPerAccount = maxPerAccount;
         this.maxPerAddress = maxPerAddress;
         this.period = period;
@@ -59,6 +61,7 @@ public class LoginRateLimiter
         if (attempts.count() > max)
         {
             log.warn("Login blocked, too many attempts from {}", address);
+            metrics.login(AppMetrics.Login.BLOCKED);
             throw new TooManyLoginAttemptsException(attempts.remaining());
         }
     }

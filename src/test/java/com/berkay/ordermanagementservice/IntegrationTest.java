@@ -13,6 +13,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -25,7 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Runs the whole app against one PostgreSQL and one Redis container shared by all integration tests. */
 @Tag("integration")
-@SpringBootTest(properties = {
+@SpringBootTest
+@TestPropertySource(properties = {
         "app.jwt.secret=" + IntegrationTest.JWT_SECRET,
         "app.payment.webhook-secret=test-only-webhook-secret-1234567890",
         // Tests call the job themselves

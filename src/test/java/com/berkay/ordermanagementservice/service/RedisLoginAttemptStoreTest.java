@@ -2,6 +2,7 @@ package com.berkay.ordermanagementservice.service;
 
 import com.berkay.ordermanagementservice.IntegrationTest;
 import com.berkay.ordermanagementservice.exception.TooManyLoginAttemptsException;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Clock;
@@ -21,7 +22,8 @@ class RedisLoginAttemptStoreTest extends IntegrationTest
 
     private LoginRateLimiter newInstance()
     {
-        return new LoginRateLimiter(3, 50, PERIOD, store, new InMemoryLoginAttemptStore(Clock.systemUTC()));
+        return new LoginRateLimiter(3, 50, PERIOD, store, new InMemoryLoginAttemptStore(Clock.systemUTC()),
+                new AppMetrics(new SimpleMeterRegistry()));
     }
 
     @Test

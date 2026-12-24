@@ -32,7 +32,8 @@ public class SecurityConfig
         http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/api/webhooks/**", "/error", "/actuator/health/**", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        // Actuator is on its own port, which is not public
+                        .requestMatchers("/api/auth/**", "/api/webhooks/**", "/error", "/livez", "/readyz", "/actuator/**", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 // Filters run before the controllers, so hand their errors to GlobalExceptionHandler ourselves.

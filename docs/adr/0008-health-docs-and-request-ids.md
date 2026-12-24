@@ -1,5 +1,7 @@
 # 8. Health checks, API docs and request ids
 
+> Actuator moved to its own port in [0014](0014-metrics.md). The API port now has `/livez` and `/readyz`.
+
 **Decision:**
 
 - Only the actuator health endpoint is exposed. It is public and returns just the status. Readiness includes the database, liveness does not.

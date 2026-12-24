@@ -41,11 +41,14 @@ jobs:
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
             echo "JWT_SECRET=$(openssl rand -base64 32)"
             echo "PAYMENT_WEBHOOK_SECRET=$(openssl rand -hex 32)"
+            echo "GRAFANA_PASSWORD=$(openssl rand -hex 16)"
             echo "SPRING_PROFILES_ACTIVE=dev"
           } > .env
-          docker compose up -d --build --wait
+          docker compose --profile monitoring up -d --build --wait
       - name: Log in and place an order
         run: sh scripts/smoke-test.sh
+      - name: Check that every dashboard panel has data
+        run: python3 scripts/check-dashboard.py
       - name: Show logs
         if: failure()
-        run: docker compose logs
+        run: docker compose --profile monitoring logs

@@ -43,6 +43,8 @@ class OrderServiceTest
     @Mock
     private MockPaymentProvider paymentProvider;
     @Mock
+    private AppMetrics metrics;
+    @Mock
     private ProductCache productCache;
     @Mock
     private Clock clock;

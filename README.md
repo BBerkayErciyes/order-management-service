@@ -11,6 +11,7 @@ A REST API for a small shop: customers register and log in, browse products, and
 - PostgreSQL 17, Flyway, Redis 8
 - jjwt, springdoc-openapi, Lombok
 - JUnit, Mockito, Testcontainers
+- Prometheus, Grafana
 - Docker, GitHub Actions
 
 ## How it works
@@ -93,6 +94,14 @@ docker compose up --build
 
 The API is at `http://localhost:8080` and Swagger UI at `http://localhost:8080/swagger-ui.html`. Swagger UI is only on in the `dev` profile, which `.env.example` sets. The port is only open on your own machine, not to the network. `docker compose down -v` stops everything and deletes the database.
 
+### Metrics
+
+```bash
+docker compose --profile monitoring up --build
+```
+
+This also starts Prometheus at `http://localhost:9090` and Grafana at `http://localhost:3000`. Log in as `admin` with `GRAFANA_PASSWORD` from `.env` and open the dashboard "Order Management Service".
+
 ## Run without Docker
 
 You need JDK 17 or newer and a PostgreSQL server with an empty database called `ecommerce_db`. Redis on `localhost:6379` is optional; without it the app logs warnings, skips the cache and counts logins in memory. Set `SPRING_DATA_REDIS_HOST` for another host.
@@ -148,7 +157,7 @@ The integration tests start PostgreSQL and Redis in Testcontainers. They include
 | GET | `/api/orders/admin/all` | Admin | List all orders |
 | POST | `/api/webhooks/payments` | Signature | Called by the payment provider |
 | POST | `/api/dev/payments/{reference}` | Logged in, `dev` only | Pay an order at the mock provider. `succeeded=false` lets it fail |
-| GET | `/actuator/health` | Public | Health. Also `/liveness` and `/readiness` below it |
+| GET | `/livez`, `/readyz` | Public | Whether the app runs, and whether it can take requests |
 
 Send the access token as `Authorization: Bearer <token>`. It expires after 15 minutes; use the refresh token to get a new one. Each refresh token works once, and using an old one ends the login. After 7 days you have to log in again.
 

@@ -20,9 +20,11 @@ public class PaymentService
 
     private final OrderRepository orderRepository;
     private final PaymentEventRepository eventRepository;
+    private final AppMetrics metrics;
 
-    public PaymentService(OrderRepository orderRepository, PaymentEventRepository eventRepository)
+    public PaymentService(OrderRepository orderRepository, PaymentEventRepository eventRepository, AppMetrics metrics)
     {
+        this.metrics = metrics;
         this.orderRepository = orderRepository;
         this.eventRepository = eventRepository;
     }
@@ -38,9 +40,11 @@ public class PaymentService
         if (eventRepository.existsById(event.id()))
         {
             log.info("Payment event {} was already processed", event.id());
+            metrics.webhook(AppMetrics.Webhook.DUPLICATE);
             return;
         }
         eventRepository.save(new PaymentEvent(event.id(), order, event.type()));
+        metrics.webhook(AppMetrics.Webhook.PROCESSED);
 
         switch (event.type())
         {
@@ -51,15 +55,27 @@ public class PaymentService
         }
     }
 
-    private static void paymentReceived(Order order, PaymentWebhook event)
+    private void paymentReceived(Order order, PaymentWebhook event)
     {
         if (order.getTotalPrice().compareTo(event.amount()) != 0)
         {
             throw new InvalidRequestException("The amount does not match the order.");
         }
+
+        PaymentStatus before = order.getPayment().getStatus();
         order.paymentReceived();
-        if (order.getPayment().getStatus() == PaymentStatus.REFUND_DUE)
+        PaymentStatus after = order.getPayment().getStatus();
+        if (after == before)
         {
+            return;
+        }
+        if (after == PaymentStatus.PAID)
+        {
+            metrics.orderChangedTo(order.getStatus());
+        }
+        else
+        {
+            metrics.refundDue();
             log.warn("Order {} was paid after it ended, a refund is due", order.getId());
         }
     }

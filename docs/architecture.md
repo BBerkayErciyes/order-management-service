@@ -89,7 +89,7 @@ All errors are RFC 7807 problem details (`application/problem+json`): 400 for ba
 
 ## Operations
 
-`/actuator/health/liveness` and `/actuator/health/readiness` are public and show only the status. Readiness includes the database. Docker compose uses it as the health check. Each request has an id in the `X-Request-Id` header and in its log lines.
+`/livez` and `/readyz` are public and show only the status. Readiness includes the database. Health details and Prometheus metrics are on port 8081, which compose does not publish. Prometheus and Grafana are in the compose profile `monitoring`. Each request has an id in the `X-Request-Id` header and in its log lines.
 
 ## Tests
 

@@ -2,6 +2,8 @@ package com.berkay.ordermanagementservice.controller;
 
 import com.berkay.ordermanagementservice.dto.PaymentWebhook;
 import com.berkay.ordermanagementservice.exception.InvalidRequestException;
+import com.berkay.ordermanagementservice.exception.InvalidSignatureException;
+import com.berkay.ordermanagementservice.service.AppMetrics;
 import com.berkay.ordermanagementservice.service.PaymentService;
 import com.berkay.ordermanagementservice.service.WebhookSignature;
 import jakarta.validation.Validator;
@@ -19,9 +21,11 @@ public class PaymentWebhookController
     private final PaymentService paymentService;
     private final JsonMapper jsonMapper;
     private final Validator validator;
+    private final AppMetrics metrics;
 
-    public PaymentWebhookController(WebhookSignature signature, PaymentService paymentService, JsonMapper jsonMapper, Validator validator)
+    public PaymentWebhookController(WebhookSignature signature, PaymentService paymentService, JsonMapper jsonMapper, Validator validator, AppMetrics metrics)
     {
+        this.metrics = metrics;
         this.signature = signature;
         this.paymentService = paymentService;
         this.jsonMapper = jsonMapper;
@@ -33,7 +37,15 @@ public class PaymentWebhookController
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void receive(@RequestHeader(name = WebhookSignature.HEADER, required = false) String header, @RequestBody byte[] body)
     {
-        signature.verify(header, body);
+        try
+        {
+            signature.verify(header, body);
+        }
+        catch (InvalidSignatureException e)
+        {
+            metrics.webhook(AppMetrics.Webhook.REJECTED);
+            throw e;
+        }
         paymentService.handle(parse(body));
     }
 

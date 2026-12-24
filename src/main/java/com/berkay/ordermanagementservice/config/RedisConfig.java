@@ -32,7 +32,7 @@ public class RedisConfig implements CachingConfigurer
         RedisCacheConfiguration products = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(ttl)
                 .serializeValuesWith(SerializationPair.fromSerializer(new JacksonJsonRedisSerializer<>(ProductResponse.class)));
-        return builder -> builder.withCacheConfiguration(ProductCache.NAME, products);
+        return builder -> builder.withCacheConfiguration(ProductCache.NAME, products).enableStatistics();
     }
 
     /** Fail at once while disconnected instead of queueing commands until the timeout. */
