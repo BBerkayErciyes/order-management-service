@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: unit
+            args: -DexcludedGroups=integration
+          - name: integration
+            args: -Dgroups=integration
+    name: ${{ matrix.name }} tests
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - run: ./mvnw -B -ntp test ${{ matrix.args }}
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start with docker compose
+        run: |
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "JWT_SECRET=$(openssl rand -base64 32)"
+            echo "SPRING_PROFILES_ACTIVE=dev"
+          } > .env
+          docker compose up -d --build
+      - name: Log in and place an order
+        run: sh scripts/smoke-test.sh
+      - name: Show logs
+        if: failure()
+        run: docker compose logs
