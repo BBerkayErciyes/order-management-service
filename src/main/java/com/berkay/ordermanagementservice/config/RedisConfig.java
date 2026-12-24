@@ -13,7 +13,10 @@ import org.springframework.cache.interceptor.LoggingCacheErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
+import org.springframework.data.redis.cache.BatchStrategies;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
+import org.springframework.data.redis.cache.RedisCacheWriter;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext.SerializationPair;
 import java.time.Duration;
@@ -27,12 +30,16 @@ import java.time.Duration;
 public class RedisConfig implements CachingConfigurer
 {
     @Bean
-    public RedisCacheManagerBuilderCustomizer productCacheSettings(@Value("${app.product-cache.ttl}") Duration ttl)
+    public RedisCacheManagerBuilderCustomizer productCacheSettings(@Value("${app.product-cache.ttl}") Duration ttl, RedisConnectionFactory connectionFactory)
     {
+        // By default writes and evictions happen in the background, so a reader could still get the old value,
+        // or a late write could even bring it back after the eviction.
+        RedisCacheWriter writer = RedisCacheWriter.create(connectionFactory,
+                config -> config.immediateWrites().batchStrategy(BatchStrategies.scan(1000)));
         RedisCacheConfiguration products = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(ttl)
                 .serializeValuesWith(SerializationPair.fromSerializer(new JacksonJsonRedisSerializer<>(ProductResponse.class)));
-        return builder -> builder.withCacheConfiguration(ProductCache.NAME, products).enableStatistics();
+        return builder -> builder.cacheWriter(writer).withCacheConfiguration(ProductCache.NAME, products).enableStatistics();
     }
 
     /** Fail at once while disconnected instead of queueing commands until the timeout. */

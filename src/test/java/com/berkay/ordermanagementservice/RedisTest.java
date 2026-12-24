@@ -1,12 +1,17 @@
 package com.berkay.ordermanagementservice;
 
+import com.berkay.ordermanagementservice.dto.CategoryRequest;
 import com.berkay.ordermanagementservice.dto.OrderRequest.Item;
+import com.berkay.ordermanagementservice.dto.ProductUpdateRequest;
+import com.berkay.ordermanagementservice.service.CategoryService;
 import com.berkay.ordermanagementservice.service.OrderService;
+import com.berkay.ordermanagementservice.service.ProductService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,6 +22,10 @@ class RedisTest extends IntegrationTest
 {
     @Autowired
     private OrderService orderService;
+    @Autowired
+    private ProductService productService;
+    @Autowired
+    private CategoryService categoryService;
 
     private long product;
 
@@ -106,6 +115,21 @@ class RedisTest extends IntegrationTest
         finally
         {
             REDIS.getDockerClient().unpauseContainerCmd(REDIS.getContainerId()).exec();
+        }
+    }
+
+    /** Evictions must be done when the change returns. By default Spring Data Redis sends them in the background. */
+    @Test
+    void aReadRightAfterAChangeNeverSeesTheOldValue() throws Exception
+    {
+        for (int i = 0; i < 200; i++)
+        {
+            productService.getProduct(product);
+            categoryService.renameCategory(1L, new CategoryRequest("Name " + i));
+            assertThat(productService.getProduct(product).category().name()).isEqualTo("Name " + i);
+
+            productService.updateProduct(product, new ProductUpdateRequest("Laptop " + i, BigDecimal.TEN, null, 1L));
+            assertThat(productService.getProduct(product).name()).isEqualTo("Laptop " + i);
         }
     }
 }

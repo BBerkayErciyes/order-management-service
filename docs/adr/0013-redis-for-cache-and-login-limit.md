@@ -4,7 +4,7 @@
 
 If Redis fails, products are read from PostgreSQL and logins are counted in memory. Commands time out after 500 ms, and fail at once while there is no connection.
 
-**Why:** Eviction after the commit keeps another request from caching the old value while the change is still open. A Lua script makes counting and expiry one step, so a crash can't leave a counter that never ends.
+**Why:** Eviction after the commit keeps another request from caching the old value while the change is still open. Spring Data Redis writes and evicts in the background by default, so that is switched to immediate. A Lua script makes counting and expiry one step, so a crash can't leave a counter that never ends.
 
 **Orders never read the cache.** They lock the product row in PostgreSQL, so a stale entry can't sell stock that isn't there.
 
