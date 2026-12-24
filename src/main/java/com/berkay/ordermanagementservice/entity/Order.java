@@ -40,6 +40,10 @@ public class Order
     @OrderBy("id")
     private List<OrderItem> orderItems = new ArrayList<>();
 
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
+    @OrderBy("id")
+    private List<OrderStatusChange> statusChanges = new ArrayList<>();
+
     public Order(Customer customer, String idempotencyKey)
     {
         this.idempotencyKey = idempotencyKey;
@@ -48,6 +52,7 @@ public class Order
         this.orderDate = Instant.now().truncatedTo(ChronoUnit.MICROS);
         this.status = OrderStatus.NEW;
         this.totalPrice = BigDecimal.ZERO;
+        statusChanges.add(new OrderStatusChange(this, null, status, Actor.customer(customer)));
     }
 
     public void addItem(Product product, int quantity)
@@ -63,12 +68,13 @@ public class Order
         return orderItems.stream().collect(Collectors.toMap(item -> item.getProduct().getId(), OrderItem::getQuantity, Integer::sum));
     }
 
-    public void changeStatus(OrderStatus next)
+    public void changeStatus(OrderStatus next, Actor actor)
     {
         if (!status.canChangeTo(next))
         {
             throw new InvalidOrderStatusException("Order " + id + " is " + status + " and can't change to " + next + ".");
         }
+        statusChanges.add(new OrderStatusChange(this, status, next, actor));
         status = next;
     }
 }

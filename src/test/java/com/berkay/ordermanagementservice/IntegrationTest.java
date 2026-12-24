@@ -49,7 +49,7 @@ public abstract class IntegrationTest
     @BeforeEach
     void cleanDatabase()
     {
-        jdbc.execute("TRUNCATE login_sessions, order_items, orders, products, customers RESTART IDENTITY");
+        jdbc.execute("TRUNCATE customers, products RESTART IDENTITY CASCADE");
     }
 
     protected void createCustomer(String email, String role)

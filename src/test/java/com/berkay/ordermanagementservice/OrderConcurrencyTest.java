@@ -21,6 +21,7 @@ class OrderConcurrencyTest extends IntegrationTest
     void setUp()
     {
         createCustomer(USER, "ROLE_USER");
+        createCustomer(ADMIN, "ROLE_ADMIN");
     }
 
     @Test
@@ -69,9 +70,9 @@ class OrderConcurrencyTest extends IntegrationTest
     {
         long product = createProduct("Laptop", "100", 5);
         Long order = orderService.placeOrder(USER, null, List.of(new Item(product, 3))).id();
-        orderService.updateOrderStatus(order, OrderStatus.APPROVED);
+        orderService.updateOrderStatus(order, OrderStatus.APPROVED, ADMIN);
 
-        List<Throwable> results = Concurrently.run(2, i -> orderService.updateOrderStatus(order, i == 0 ? OrderStatus.CANCELLED : OrderStatus.SHIPPED));
+        List<Throwable> results = Concurrently.run(2, i -> orderService.updateOrderStatus(order, i == 0 ? OrderStatus.CANCELLED : OrderStatus.SHIPPED, ADMIN));
 
         assertThat(results).filteredOn(r -> r == null).hasSize(1);
         assertThat(stockOf(product)).isEqualTo(results.get(0) == null ? 5 : 2);

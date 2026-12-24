@@ -3,6 +3,7 @@ package com.berkay.ordermanagementservice.controller;
 import com.berkay.ordermanagementservice.dto.OrderRequest;
 import com.berkay.ordermanagementservice.dto.OrderResponse;
 import com.berkay.ordermanagementservice.dto.PageResponse;
+import com.berkay.ordermanagementservice.dto.StatusChangeResponse;
 import com.berkay.ordermanagementservice.enums.OrderStatus;
 import com.berkay.ordermanagementservice.service.OrderService;
 import jakarta.validation.Valid;
@@ -11,9 +12,11 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.net.URI;
 import java.security.Principal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -51,6 +54,14 @@ public class OrderController
         return orderService.getCustomerOrder(id, principal.getName());
     }
 
+    /** Customers see the history of their own orders, admins of any order. */
+    @GetMapping("/{id}/history")
+    public List<StatusChangeResponse> getHistory(@PathVariable Long id, Authentication user)
+    {
+        boolean admin = user.getAuthorities().stream().anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        return orderService.getHistory(id, user.getName(), admin);
+    }
+
     @PutMapping("/{id}/cancel")
     public OrderResponse cancelOrder(@PathVariable Long id, Principal principal)
     {
@@ -59,9 +70,9 @@ public class OrderController
 
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasRole('ADMIN')")
-    public OrderResponse updateStatus(@PathVariable Long id, @RequestParam OrderStatus status)
+    public OrderResponse updateStatus(@PathVariable Long id, @RequestParam OrderStatus status, Principal principal)
     {
-        return orderService.updateOrderStatus(id, status);
+        return orderService.updateOrderStatus(id, status, principal.getName());
     }
 
     @GetMapping("/admin/all")

@@ -3,6 +3,8 @@ package com.berkay.ordermanagementservice.service;
 import com.berkay.ordermanagementservice.dto.OrderRequest;
 import com.berkay.ordermanagementservice.dto.OrderResponse;
 import com.berkay.ordermanagementservice.dto.PageResponse;
+import com.berkay.ordermanagementservice.dto.StatusChangeResponse;
+import com.berkay.ordermanagementservice.entity.Actor;
 import com.berkay.ordermanagementservice.entity.Customer;
 import com.berkay.ordermanagementservice.entity.Order;
 import com.berkay.ordermanagementservice.entity.OrderItem;
@@ -95,6 +97,14 @@ public class OrderService
         return OrderResponse.from(orderRepository.findByIdAndCustomerEmail(id, email).orElseThrow(() -> notFound(id)));
     }
 
+    @Transactional(readOnly = true)
+    public List<StatusChangeResponse> getHistory(Long id, String email, boolean admin)
+    {
+        Order order = (admin ? orderRepository.findById(id) : orderRepository.findByIdAndCustomerEmail(id, email))
+                .orElseThrow(() -> notFound(id));
+        return order.getStatusChanges().stream().map(change -> StatusChangeResponse.from(change, admin)).toList();
+    }
+
     @Transactional
     public OrderResponse cancelOrder(Long id, String email)
     {
@@ -103,13 +113,14 @@ public class OrderService
         {
             throw notFound(id);
         }
-        return changeStatus(order, OrderStatus.CANCELLED);
+        return changeStatus(order, OrderStatus.CANCELLED, Actor.customer(order.getCustomer()));
     }
 
     @Transactional
-    public OrderResponse updateOrderStatus(Long id, OrderStatus status)
+    public OrderResponse updateOrderStatus(Long id, OrderStatus status, String adminEmail)
     {
-        return changeStatus(lockOrder(id), status);
+        Customer admin = customerRepository.findByEmail(adminEmail).orElseThrow(() -> new NotFoundException("Customer not found."));
+        return changeStatus(lockOrder(id), status, Actor.admin(admin));
     }
 
     private static OrderResponse repeat(Order existing, Map<Long, Integer> quantities)
@@ -121,9 +132,9 @@ public class OrderService
         return OrderResponse.from(existing);
     }
 
-    private OrderResponse changeStatus(Order order, OrderStatus status)
+    private OrderResponse changeStatus(Order order, OrderStatus status, Actor actor)
     {
-        order.changeStatus(status);
+        order.changeStatus(status, actor);
         if (status == OrderStatus.CANCELLED)
         {
             returnStock(order);

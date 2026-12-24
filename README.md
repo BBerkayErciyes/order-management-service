@@ -132,6 +132,7 @@ The integration tests start PostgreSQL in Testcontainers. They include concurren
 | POST | `/api/orders` | Logged in | Place an order |
 | GET | `/api/orders` | Logged in | List your orders |
 | GET | `/api/orders/{id}` | Logged in | Get one of your orders |
+| GET | `/api/orders/{id}/history` | Logged in | Who changed the status and when. Admins can read any order |
 | PUT | `/api/orders/{id}/cancel` | Logged in | Cancel your order before it ships. Returns the stock |
 | PATCH | `/api/orders/{id}/status?status=` | Admin | Move an order to its next status |
 | GET | `/api/orders/admin/all` | Admin | List all orders |

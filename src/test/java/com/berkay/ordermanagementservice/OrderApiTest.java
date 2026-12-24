@@ -176,4 +176,32 @@ class OrderApiTest extends IntegrationTest
         order(USER, "{\"productId\":" + mouse + ",\"quantity\":1.9}").andExpect(status().isBadRequest());
         assertThat(stockOf(mouse)).isEqualTo(5);
     }
+
+    @Test
+    void historyShowsWhoChangedTheStatus() throws Exception
+    {
+        order(USER, item(mouse, 1));
+        setStatus("APPROVED").andExpect(status().isOk());
+        setStatus("DELIVERED").andExpect(status().isConflict());
+        mvc.perform(put("/api/orders/1/cancel").with(as(USER))).andExpect(status().isOk());
+
+        mvc.perform(get("/api/orders/1/history").with(as(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[0].from").doesNotExist())
+                .andExpect(jsonPath("$[0].to").value("NEW"))
+                .andExpect(jsonPath("$[0].changedBy").value("CUSTOMER"))
+                .andExpect(jsonPath("$[0].changedAt").isNotEmpty())
+                .andExpect(jsonPath("$[1].from").value("NEW"))
+                .andExpect(jsonPath("$[1].to").value("APPROVED"))
+                .andExpect(jsonPath("$[1].changedBy").value("ADMIN"))
+                .andExpect(jsonPath("$[1].changedById").value(3))
+                .andExpect(jsonPath("$[2].to").value("CANCELLED"))
+                .andExpect(jsonPath("$[2].changedById").value(1));
+        // Customers don't learn which admin account it was
+        mvc.perform(get("/api/orders/1/history").with(as(USER)))
+                .andExpect(jsonPath("$[1].changedBy").value("ADMIN"))
+                .andExpect(jsonPath("$[1].changedById").doesNotExist());
+        mvc.perform(get("/api/orders/1/history").with(as(OTHER))).andExpect(status().isNotFound());
+    }
 }
