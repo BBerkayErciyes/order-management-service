@@ -9,6 +9,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Entity
 @Table(name="orders")
@@ -27,6 +29,9 @@ public class Order
     @Enumerated(EnumType.STRING)
     private OrderStatus status;
 
+    /** Sent by the client to make retries safe. Null if it didn't send one. */
+    private String idempotencyKey;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "customer_id")
     private Customer customer;
@@ -35,8 +40,9 @@ public class Order
     @OrderBy("id")
     private List<OrderItem> orderItems = new ArrayList<>();
 
-    public Order(Customer customer)
+    public Order(Customer customer, String idempotencyKey)
     {
+        this.idempotencyKey = idempotencyKey;
         this.customer = customer;
         // PostgreSQL stores microseconds
         this.orderDate = Instant.now().truncatedTo(ChronoUnit.MICROS);
@@ -49,6 +55,12 @@ public class Order
         OrderItem item = new OrderItem(this, product, quantity);
         orderItems.add(item);
         totalPrice = totalPrice.add(item.getLineTotal());
+    }
+
+    /** Quantity per product id. */
+    public Map<Long, Integer> getQuantities()
+    {
+        return orderItems.stream().collect(Collectors.toMap(item -> item.getProduct().getId(), OrderItem::getQuantity, Integer::sum));
     }
 
     public void changeStatus(OrderStatus next)

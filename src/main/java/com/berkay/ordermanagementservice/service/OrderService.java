@@ -8,6 +8,7 @@ import com.berkay.ordermanagementservice.entity.Order;
 import com.berkay.ordermanagementservice.entity.OrderItem;
 import com.berkay.ordermanagementservice.entity.Product;
 import com.berkay.ordermanagementservice.enums.OrderStatus;
+import com.berkay.ordermanagementservice.exception.IdempotencyKeyReusedException;
 import com.berkay.ordermanagementservice.exception.NotFoundException;
 import com.berkay.ordermanagementservice.repository.CustomerRepository;
 import com.berkay.ordermanagementservice.repository.OrderRepository;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -40,17 +42,27 @@ public class OrderService
     }
 
     @Transactional
-    public OrderResponse placeOrder(String email, List<OrderRequest.Item> items)
+    public OrderResponse placeOrder(String email, String idempotencyKey, List<OrderRequest.Item> items)
     {
-        Customer customer = customerRepository.findByEmail(email)
+        // With a key, the lock makes a repeated request wait until the first one is done.
+        Customer customer = (idempotencyKey == null ? customerRepository.findByEmail(email) : customerRepository.findByEmailForUpdate(email))
                 .orElseThrow(() -> new NotFoundException("Customer not found."));
 
         // The same product may be listed twice
         Map<Long, Integer> quantities = new TreeMap<>();
         items.forEach(item -> quantities.merge(item.productId(), item.quantity(), Integer::sum));
 
+        if (idempotencyKey != null)
+        {
+            Optional<Order> existing = orderRepository.findByCustomerIdAndIdempotencyKey(customer.getId(), idempotencyKey);
+            if (existing.isPresent())
+            {
+                return repeat(existing.get(), quantities);
+            }
+        }
+
         Map<Long, Product> products = lockProducts(quantities.keySet());
-        Order order = new Order(customer);
+        Order order = new Order(customer, idempotencyKey);
         quantities.forEach((productId, quantity) ->
         {
             Product product = products.get(productId);
@@ -98,6 +110,15 @@ public class OrderService
     public OrderResponse updateOrderStatus(Long id, OrderStatus status)
     {
         return changeStatus(lockOrder(id), status);
+    }
+
+    private static OrderResponse repeat(Order existing, Map<Long, Integer> quantities)
+    {
+        if (!existing.getQuantities().equals(quantities))
+        {
+            throw new IdempotencyKeyReusedException();
+        }
+        return OrderResponse.from(existing);
     }
 
     private OrderResponse changeStatus(Order order, OrderStatus status)

@@ -14,6 +14,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -102,7 +103,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler
     {
         List<FieldProblem> errors = ex.getParameterValidationResults().stream()
                 .flatMap(result -> result.getResolvableErrors().stream()
-                        .map(e -> new FieldProblem(result.getMethodParameter().getParameterName(), e.getDefaultMessage())))
+                        .map(e -> new FieldProblem(e instanceof FieldError field ? field.getField() : result.getMethodParameter().getParameterName(),
+                                e.getDefaultMessage())))
                 .toList();
         return handleExceptionInternal(ex, validationProblem(errors), headers, status, request);
     }

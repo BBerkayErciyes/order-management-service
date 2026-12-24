@@ -59,7 +59,7 @@ class OrderServiceTest
     @Test
     void addsUpItemsAndMergesDuplicates()
     {
-        OrderResponse order = service.placeOrder(EMAIL, List.of(new Item(2L, 1), new Item(1L, 2), new Item(2L, 3)));
+        OrderResponse order = service.placeOrder(EMAIL, null, List.of(new Item(2L, 1), new Item(1L, 2), new Item(2L, 3)));
 
         assertThat(order.totalPrice()).isEqualByComparingTo("2119.80");
         assertThat(order.items()).hasSize(2);
@@ -71,7 +71,7 @@ class OrderServiceTest
     @Test
     void duplicatesCountTogetherAgainstStock()
     {
-        assertThatThrownBy(() -> service.placeOrder(EMAIL, List.of(new Item(1L, 3), new Item(1L, 3))))
+        assertThatThrownBy(() -> service.placeOrder(EMAIL, null, List.of(new Item(1L, 3), new Item(1L, 3))))
                 .isInstanceOf(InsufficientStockException.class);
         verify(orders, never()).save(any());
     }
@@ -79,15 +79,15 @@ class OrderServiceTest
     @Test
     void unknownOrDeletedProductIsNotFound()
     {
-        assertThatThrownBy(() -> service.placeOrder(EMAIL, List.of(new Item(99L, 1)))).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> service.placeOrder(EMAIL, null, List.of(new Item(99L, 1)))).isInstanceOf(NotFoundException.class);
         mouse.setActive(false);
-        assertThatThrownBy(() -> service.placeOrder(EMAIL, List.of(new Item(2L, 1)))).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> service.placeOrder(EMAIL, null, List.of(new Item(2L, 1)))).isInstanceOf(NotFoundException.class);
     }
 
     @Test
     void cancelReturnsStockOnce()
     {
-        Order order = new Order(customer);
+        Order order = new Order(customer, null);
         order.addItem(laptop, 2);
         when(orders.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
 
@@ -99,7 +99,7 @@ class OrderServiceTest
     @Test
     void cannotCancelSomeoneElsesOrder()
     {
-        when(orders.findByIdForUpdate(1L)).thenReturn(Optional.of(new Order(customer)));
+        when(orders.findByIdForUpdate(1L)).thenReturn(Optional.of(new Order(customer, null)));
         assertThatThrownBy(() -> service.cancelOrder(1L, "b@example.com")).isInstanceOf(NotFoundException.class);
     }
 

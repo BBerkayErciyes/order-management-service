@@ -15,6 +15,8 @@ public interface OrderRepository extends JpaRepository<Order, Long>
 
     Optional<Order> findByIdAndCustomerEmail(Long id, String email);
 
+    Optional<Order> findByCustomerIdAndIdempotencyKey(Long customerId, String idempotencyKey);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Order o where o.id = :id")
     Optional<Order> findByIdForUpdate(Long id);

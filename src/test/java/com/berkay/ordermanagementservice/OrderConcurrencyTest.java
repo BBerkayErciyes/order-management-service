@@ -28,7 +28,7 @@ class OrderConcurrencyTest extends IntegrationTest
     {
         long product = createProduct("Laptop", "100", 10);
 
-        List<Throwable> results = Concurrently.run(30, i -> orderService.placeOrder(USER, List.of(new Item(product, 1))));
+        List<Throwable> results = Concurrently.run(30, i -> orderService.placeOrder(USER, null, List.of(new Item(product, 1))));
 
         assertThat(results).filteredOn(r -> r == null).hasSize(10);
         assertThat(results).filteredOn(r -> r != null).hasSize(20).allMatch(InsufficientStockException.class::isInstance);
@@ -42,7 +42,7 @@ class OrderConcurrencyTest extends IntegrationTest
         long a = createProduct("A", "1", 100);
         long b = createProduct("B", "1", 100);
 
-        List<Throwable> results = Concurrently.run(30, i -> orderService.placeOrder(USER, i % 2 == 0
+        List<Throwable> results = Concurrently.run(30, i -> orderService.placeOrder(USER, null, i % 2 == 0
                 ? List.of(new Item(a, 1), new Item(b, 1))
                 : List.of(new Item(b, 1), new Item(a, 1))));
 
@@ -55,7 +55,7 @@ class OrderConcurrencyTest extends IntegrationTest
     void concurrentCancelsReturnTheStockOnce() throws Exception
     {
         long product = createProduct("Laptop", "100", 5);
-        Long order = orderService.placeOrder(USER, List.of(new Item(product, 3))).id();
+        Long order = orderService.placeOrder(USER, null, List.of(new Item(product, 3))).id();
 
         List<Throwable> results = Concurrently.run(10, i -> orderService.cancelOrder(order, USER));
 
@@ -68,7 +68,7 @@ class OrderConcurrencyTest extends IntegrationTest
     void cancelAndShipCannotBothSucceed() throws Exception
     {
         long product = createProduct("Laptop", "100", 5);
-        Long order = orderService.placeOrder(USER, List.of(new Item(product, 3))).id();
+        Long order = orderService.placeOrder(USER, null, List.of(new Item(product, 3))).id();
         orderService.updateOrderStatus(order, OrderStatus.APPROVED);
 
         List<Throwable> results = Concurrently.run(2, i -> orderService.updateOrderStatus(order, i == 0 ? OrderStatus.CANCELLED : OrderStatus.SHIPPED));

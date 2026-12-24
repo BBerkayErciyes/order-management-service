@@ -8,6 +8,7 @@ import com.berkay.ordermanagementservice.service.OrderService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -26,9 +27,13 @@ public class OrderController
     }
 
     @PostMapping
-    public ResponseEntity<OrderResponse> placeOrder(Principal principal, @Valid @RequestBody OrderRequest request)
+    public ResponseEntity<OrderResponse> placeOrder(
+            Principal principal,
+            @RequestHeader(name = "Idempotency-Key", required = false)
+            @Pattern(regexp = "[!-~]{1,100}", message = "must be 1 to 100 printable ASCII characters") String idempotencyKey,
+            @Valid @RequestBody OrderRequest request)
     {
-        OrderResponse order = orderService.placeOrder(principal.getName(), request.items());
+        OrderResponse order = orderService.placeOrder(principal.getName(), idempotencyKey, request.items());
         return ResponseEntity.created(URI.create("/api/orders/" + order.id())).body(order);
     }
 
