@@ -1,11 +1,16 @@
 package com.berkay.ordermanagementservice;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
+import com.berkay.ordermanagementservice.service.JwtService;
 import com.berkay.ordermanagementservice.util.DataSeeder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
 
@@ -172,6 +177,24 @@ class SecurityTest extends IntegrationTest
         for (String path : List.of("/v3/api-docs", "/swagger-ui.html", "/swagger-ui/index.html"))
         {
             mvc.perform(get(path)).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
+    void expiredAndTamperedAccessTokensGet401(@Value("${app.jwt.secret}") String secret) throws Exception
+    {
+        String valid = new JwtService(secret, Duration.ofMinutes(1)).generateToken(USER);
+        String expired = new JwtService(secret, Duration.ofMinutes(-1)).generateToken(USER);
+        String[] parts = valid.split("\\.");
+        String payload = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
+        // A user who writes the admin's email into their own token
+        String tampered = parts[0] + "." + Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(payload.replace(USER, ADMIN).getBytes(StandardCharsets.UTF_8)) + "." + parts[2];
+
+        mvc.perform(get("/api/products").header("Authorization", "Bearer " + valid)).andExpect(status().isOk());
+        for (String token : List.of(expired, tampered))
+        {
+            mvc.perform(get("/api/products").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
         }
     }
 }

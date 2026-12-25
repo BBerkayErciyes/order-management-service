@@ -1,6 +1,7 @@
 package com.berkay.ordermanagementservice.service;
 
 import org.junit.jupiter.api.Test;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
 
@@ -47,5 +48,30 @@ class JwtServiceTest
         assertThatThrownBy(() -> new JwtService("", Duration.ofHours(1))).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> new JwtService("c2hvcnQ=", Duration.ofHours(1)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("32 bytes");
+    }
+
+    @Test
+    void rejectsTokenWithChangedContent()
+    {
+        String[] parts = service.generateToken("a@example.com").split("\\.");
+        String payload = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
+        String changed = encode(payload.replace("a@example.com", "b@example.com"));
+
+        assertThat(changed).isNotEqualTo(parts[1]);
+        assertThat(service.extractEmail(parts[0] + "." + changed + "." + parts[2])).isEmpty();
+    }
+
+    @Test
+    void rejectsTokenWithoutSignature()
+    {
+        String[] parts = service.generateToken("a@example.com").split("\\.");
+
+        assertThat(service.extractEmail(parts[0] + "." + parts[1] + ".")).isEmpty();
+        assertThat(service.extractEmail(encode("{\"alg\":\"none\"}") + "." + parts[1] + ".")).isEmpty();
+    }
+
+    private static String encode(String json)
+    {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(json.getBytes(StandardCharsets.UTF_8));
     }
 }

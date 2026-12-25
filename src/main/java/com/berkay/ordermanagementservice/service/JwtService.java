@@ -2,24 +2,23 @@ package com.berkay.ordermanagementservice.service;
 
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.io.DecodingException;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import java.security.Key;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Optional;
+import javax.crypto.SecretKey;
 
 @Service
 public class JwtService
 {
     private static final int MIN_KEY_BYTES = 32;
 
-    private final Key key;
+    private final SecretKey key;
     private final Duration expiration;
 
     public JwtService(@Value("${app.jwt.secret}") String secret, @Value("${app.jwt.expiration}") Duration expiration)
@@ -32,10 +31,10 @@ public class JwtService
     {
         Instant now = Instant.now();
         return Jwts.builder()
-                .setSubject(email)
-                .setIssuedAt(Date.from(now))
-                .setExpiration(Date.from(now.plus(expiration)))
-                .signWith(key, SignatureAlgorithm.HS256)
+                .subject(email)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(expiration)))
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }
 
@@ -44,8 +43,8 @@ public class JwtService
     {
         try
         {
-            return Optional.ofNullable(Jwts.parserBuilder().setSigningKey(key).build()
-                    .parseClaimsJws(token).getBody().getSubject());
+            return Optional.ofNullable(Jwts.parser().verifyWith(key).build()
+                    .parseSignedClaims(token).getPayload().getSubject());
         }
         catch (JwtException | IllegalArgumentException e)
         {
